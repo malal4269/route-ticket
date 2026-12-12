@@ -1,0 +1,2393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Route Ticket</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1A3524">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Route Ticket">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+  /* Route Ticket palette: Fresh cut, dark on fescue.
+     Standing rules: solid fills only (nothing see-through), no colored left-edge
+     borders, clay is for warnings and nothing else. */
+  :root{
+    --bg:#22432F;          /* fescue: the ground */
+    --panel:#2A4D37;       /* mowing stripe: panels and cards */
+    --panel-alt:#1A3524;   /* deep fescue: fields, bars, ticket stubs */
+    --text:#F3EEDF;        /* cream */
+    --text-dim:#B9C8AE;    /* deep sage */
+    --sage:#D9E2CC;        /* sage support */
+    --accent:#EBB012;      /* marigold */
+    --on-accent:#1B231C;   /* ink, on marigold, sage and clay */
+    --warn:#E8836B;        /* clay red, warnings only */
+    --rule:#46694F;
+    --paper:#F3EEDF;
+    --paper-text:#1B231C;
+    --paper-dim:#55654F;
+    --paper-rule:#B9C8AE;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --nav-h:64px;
+    --top-h:56px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overscroll-behavior-y:contain;
+  }
+
+  /* ===== TOP BAR ===== */
+  .topbar{
+    position:fixed;top:0;left:0;right:0;
+    height:calc(var(--top-h) + env(safe-area-inset-top));
+    padding-top:env(safe-area-inset-top);
+    background:var(--panel-alt);
+    display:flex;align-items:center;
+    padding-left:8px;padding-right:8px;
+    z-index:40;
+  }
+  .topbar .icon-btn{
+    width:42px;height:42px;
+    flex-shrink:0;
+    background:var(--panel-alt);border:none;
+    color:var(--text);
+    font-size:20px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    border-radius:8px;
+  }
+  .topbar .icon-btn:active{background:var(--panel);}
+  .topbar .icon-btn.plus{
+    background:var(--accent);color:var(--on-accent);
+    font-size:26px;font-weight:700;
+    width:38px;height:38px;border-radius:8px;
+  }
+  .topbar h1{
+    flex:1;text-align:center;
+    font-family:"Arial Narrow",Arial,sans-serif;
+    font-size:18px;font-weight:900;
+    text-transform:uppercase;letter-spacing:.1em;
+    margin:0;
+  }
+  .topbar h1 .gold{color:var(--accent);}
+  .top-right{display:flex;align-items:center;gap:2px;flex-shrink:0;}
+  .bell-wrap{position:relative;}
+  .bell-dot{
+    position:absolute;top:8px;right:9px;
+    width:9px;height:9px;border-radius:50%;
+    background:var(--warn);
+    border:2px solid var(--panel-alt);
+    display:none;
+  }
+  .bell-dot.on{display:block;}
+
+  /* ===== SCREENS ===== */
+  .screen{
+    display:none;
+    padding:calc(var(--top-h) + env(safe-area-inset-top) + 16px)
+            calc(14px + env(safe-area-inset-right))
+            calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px)
+            calc(14px + env(safe-area-inset-left));
+    max-width:520px;margin:0 auto;
+    min-height:100vh;
+  }
+  .screen.active{display:block;}
+
+  /* ===== BOTTOM NAV ===== */
+  .bottomnav{
+    position:fixed;bottom:0;left:0;right:0;
+    height:calc(var(--nav-h) + env(safe-area-inset-bottom));
+    padding-bottom:env(safe-area-inset-bottom);
+    background:var(--panel-alt);
+    display:flex;
+    z-index:40;
+  }
+  .navbtn{
+    flex:1;
+    background:var(--panel-alt);border:none;
+    color:var(--text-dim);
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    gap:3px;
+    font-family:inherit;
+    font-size:11px;font-weight:700;
+    cursor:pointer;
+    padding:6px 2px;
+  }
+  .navbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round;}
+  .navbtn.active{color:var(--accent);}
+
+  /* ===== DRAWER (full-screen settings sheet on a phone) ===== */
+  .drawer-scrim{
+    position:fixed;inset:0;
+    background:var(--panel-alt);
+    z-index:50;display:none;
+  }
+  .drawer-scrim.open{display:block;}
+  .drawer{
+    position:fixed;top:0;bottom:0;left:0;
+    width:100%;max-width:440px;
+    background:var(--bg);
+    z-index:51;
+    transform:translateX(-100%);
+    transition:transform .22s ease;
+    overflow-y:auto;
+    padding:calc(env(safe-area-inset-top) + 18px) 16px
+            calc(env(safe-area-inset-bottom) + 30px) 16px;
+  }
+  .drawer.open{transform:translateX(0);}
+  .drawer-head{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .drawer-head .dh-title{
+    font-family:"Arial Narrow",Arial,sans-serif;
+    font-size:24px;font-weight:900;text-transform:uppercase;
+    letter-spacing:.06em;
+  }
+  .drawer-head button{
+    background:var(--panel);border:none;color:var(--text);
+    font-size:24px;line-height:1;cursor:pointer;
+    width:44px;height:44px;border-radius:8px;
+  }
+  .lock-banner{
+    font-size:13px;color:var(--text-dim);
+    line-height:1.5;
+    margin:0 0 18px;
+  }
+
+  /* ===== PANELS & CONTROLS ===== */
+  .panel{
+    background:var(--panel);
+    border-radius:10px;
+    padding:14px 14px 16px;
+    margin-bottom:12px;
+  }
+  .panel h2{
+    font-size:16px;font-weight:700;
+    color:var(--text);margin:0 0 14px;
+  }
+  .row{margin-bottom:15px;}
+  .row:last-child{margin-bottom:0;}
+  .row-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    margin-bottom:6px;gap:8px;
+  }
+  .row-label{font-size:14px;}
+  .row-val{
+    font-family:var(--mono);
+    font-size:13px;color:var(--accent);font-weight:700;
+    text-align:right;
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:4px;border-radius:2px;
+    background:var(--rule);outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:22px;height:22px;border-radius:50%;
+    background:var(--accent);border:3px solid var(--panel);cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:22px;height:22px;border-radius:50%;
+    background:var(--accent);border:3px solid var(--panel);cursor:pointer;
+  }
+  select,input[type=text],input[type=date],input[type=time],
+  input[type=tel],input[type=number]{
+    width:100%;
+    background:var(--panel-alt);
+    color:var(--text);
+    border:1px solid var(--panel-alt);
+    border-radius:8px;
+    padding:11px 12px;
+    font-size:15px;
+    font-family:inherit;
+  }
+  select:focus,input:focus{outline:none;border-color:var(--accent);}
+  input::placeholder{color:#8FA286;}
+  .note{font-size:12px;color:var(--text-dim);line-height:1.5;margin-top:8px;}
+
+  /* segmented control */
+  .seg{display:flex;gap:6px;}
+  .seg button{
+    flex:1;
+    padding:11px 4px;
+    border-radius:8px;
+    border:none;
+    background:var(--panel-alt);
+    color:var(--text-dim);
+    font-family:inherit;font-size:13px;font-weight:700;
+    cursor:pointer;
+  }
+  .seg button.on{background:var(--accent);color:var(--on-accent);}
+  .seg.sm button{font-size:12px;padding:9px 3px;}
+
+  /* checkbox list */
+  .checkrow{
+    display:flex;align-items:center;gap:11px;
+    padding:10px 0;
+    cursor:pointer;
+  }
+  .checkrow .box{
+    width:24px;height:24px;flex-shrink:0;
+    background:var(--panel-alt);
+    border:2px solid var(--rule);
+    border-radius:5px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:0;color:var(--on-accent);font-weight:900;
+  }
+  .checkrow.on .box{background:var(--accent);border-color:var(--accent);font-size:14px;}
+  .checkrow .lbl{font-size:14px;}
+  .sub-input{display:none;align-items:center;gap:8px;padding:4px 0 8px 35px;}
+  .sub-input.show{display:flex;}
+  .sub-input input{width:92px;}
+  .sub-input .u{font-size:12px;color:var(--text-dim);}
+
+  /* unit row */
+  .unit-row{display:flex;gap:8px;}
+  .unit-row input{flex:1;}
+  .unit-row select{width:104px;flex-shrink:0;padding:11px 6px;font-size:13px;}
+
+  /* ===== BUTTONS ===== */
+  .btn{
+    display:block;width:100%;
+    border:none;border-radius:10px;
+    padding:16px;
+    font-family:inherit;font-size:16px;font-weight:800;
+    cursor:pointer;
+  }
+  .btn-primary{background:var(--accent);color:var(--on-accent);}
+  .btn-outline{background:var(--panel-alt);color:var(--text);}
+  .btn-outline-2{background:var(--sage);color:var(--on-accent);}
+  .btn-ghost{background:var(--panel-alt);color:var(--text);}
+  .btn+.btn{margin-top:10px;}
+  .btn-row{display:flex;gap:8px;margin-bottom:12px;}
+  .btn-row .btn{margin-top:0;font-size:14px;padding:14px 6px;}
+  .btn-row + .btn{margin-top:0;}
+  .btn + .btn-row{margin-top:10px;}
+
+  /* ===== STATS: a receipt-style tally, not a grid of boxes ===== */
+  .stat-grid{
+    background:var(--panel);
+    border-radius:10px;
+    padding:4px 14px;
+    margin-bottom:12px;
+  }
+  .stat-card{
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    background:var(--panel);
+    padding:11px 0;
+    border-bottom:1px dotted var(--rule);
+  }
+  .stat-card:last-child{border-bottom:none;}
+  .stat-card .k{font-size:14px;color:var(--text-dim);}
+  .stat-card .v{font-family:var(--mono);font-weight:700;font-size:17px;color:var(--text);}
+  .stat-card.total{border-top:1px solid var(--text-dim);border-bottom:none;padding-bottom:16px;}
+  .stat-card.total .k{color:var(--text);font-weight:700;}
+  .stat-card.total .v{color:var(--accent);font-size:19px;}
+  .stat-card.total + .stat-card{border-top:6px solid var(--bg);}
+  .panel .stat-card{background:var(--panel-alt);border-radius:8px;padding:12px;margin-top:6px;border:none;}
+  .panel .stat-card.alt .v{color:var(--accent);}
+  /* three-up strip: one band, split by the band's own color showing between cells */
+  .stat-grid.three{
+    display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;
+    background:var(--bg);padding:0;overflow:hidden;
+  }
+  .stat-grid.three .stat-card{
+    display:block;border:none;padding:10px 12px 11px;
+  }
+  .stat-grid.three .stat-card .k{font-size:12px;}
+  .stat-grid.three .stat-card .v{font-size:19px;margin-top:3px;}
+
+  /* ===== DAY NAV / WEEK ===== */
+  .day-nav{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+  .day-nav button{
+    width:44px;height:48px;flex-shrink:0;
+    border-radius:8px;border:none;
+    background:var(--panel);color:var(--accent);
+    font-size:20px;font-weight:700;cursor:pointer;font-family:inherit;
+  }
+  .day-label{
+    flex:1;text-align:center;
+    background:var(--panel);
+    border-radius:8px;padding:7px;
+  }
+  .day-label .dn{font-weight:800;font-size:15px;}
+  .day-label .dd{font-size:12px;color:var(--text-dim);font-family:var(--mono);margin-top:2px;}
+  .week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+  .week-day{
+    background:var(--panel-alt);border:2px solid var(--panel-alt);
+    border-radius:8px;padding:7px 2px;text-align:center;cursor:pointer;
+  }
+  .week-day.active{border-color:var(--accent);}
+  .week-day .wd-name{font-size:10px;color:var(--text-dim);font-weight:700;}
+  .week-day .wd-num{font-size:15px;font-weight:800;font-family:var(--mono);margin:2px 0;}
+  .week-day .wd-dot{font-size:10px;color:var(--accent);font-weight:800;min-height:14px;line-height:14px;}
+  .week-day.has-clash .wd-dot{
+    display:inline-block;min-width:16px;border-radius:3px;
+    background:var(--warn);color:var(--on-accent);
+  }
+
+  /* ===== TIMELINE ===== */
+  .timeline{
+    position:relative;
+    background:var(--panel);
+    border-radius:10px;
+    overflow:hidden;
+  }
+  .tl-row{
+    display:flex;
+    border-bottom:1px solid var(--rule);
+    min-height:44px;
+  }
+  .tl-row:last-child{border-bottom:none;}
+  .tl-time{
+    width:58px;flex-shrink:0;
+    font-size:11px;color:var(--text-dim);
+    font-family:var(--mono);
+    padding:6px 8px;
+    background:var(--panel-alt);
+    text-align:right;
+  }
+  .tl-slot{flex:1;position:relative;padding:4px;}
+  .tl-empty-cta{
+    margin:10px 4px;
+    border:2px dashed var(--rule);
+    border-radius:10px;
+    padding:22px 10px;
+    text-align:center;
+    color:var(--text-dim);
+    font-size:13px;
+    cursor:pointer;
+  }
+  .tl-empty-cta .big{font-size:24px;color:var(--accent);display:block;margin-bottom:4px;}
+
+  /* ===== JOB CARDS: a route ticket with a tear-off time stub ===== */
+  .sched-entry{
+    display:flex;
+    background:var(--panel);
+    border-radius:10px;
+    margin-bottom:10px;
+  }
+  .se-stub{
+    flex:0 0 76px;
+    position:relative;
+    background:var(--panel-alt);
+    border-radius:10px 0 0 10px;
+    border-right:2px dashed var(--rule);
+    display:flex;flex-direction:column;align-items:center;
+    padding:14px 4px 12px;
+    text-align:center;
+  }
+  .se-stub::before,.se-stub::after{
+    content:"";position:absolute;right:-9px;
+    width:16px;height:16px;border-radius:50%;
+    background:var(--bg);
+  }
+  .se-stub::before{top:-8px;}
+  .se-stub::after{bottom:-8px;}
+  .panel .se-stub::before,.panel .se-stub::after{background:var(--panel);}
+  .panel .sched-entry{background:var(--panel-alt);}
+  .panel .se-stub{background:var(--bg);}
+  .se-time{font-family:var(--mono);font-weight:800;color:var(--accent);font-size:18px;line-height:1.05;}
+  .se-time .ampm{display:block;font-size:12px;font-weight:700;margin-top:2px;}
+  .se-flag{
+    margin-top:9px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;
+    background:var(--warn);color:var(--on-accent);border-radius:3px;padding:2px 5px;
+  }
+  .se-body{flex:1;min-width:0;padding:12px 13px 13px;}
+  .se-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .se-amt{font-family:var(--mono);font-weight:800;color:var(--accent);font-size:16px;}
+  .se-name{font-weight:700;font-size:15px;}
+  .se-meta{font-size:12px;color:var(--text-dim);margin-top:5px;line-height:1.55;}
+  .se-actions{display:flex;gap:6px;margin-top:11px;}
+  .se-actions button{
+    flex:1;padding:11px 4px;border-radius:7px;
+    font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;
+    border:none;background:var(--panel-alt);color:var(--text);
+  }
+  .panel .se-actions button{background:var(--bg);}
+  .se-actions .btn-done{background:var(--accent);color:var(--on-accent);}
+  .travel-gap{font-size:12px;color:var(--text-dim);text-align:center;padding:2px 0 10px;}
+  .travel-gap.short span{
+    display:inline-block;background:var(--warn);color:var(--on-accent);
+    font-weight:800;padding:3px 9px;border-radius:4px;
+  }
+  .conflict-banner{
+    background:var(--warn);color:var(--on-accent);
+    border-radius:8px;padding:12px 13px;
+    font-size:13px;line-height:1.55;margin-bottom:12px;
+  }
+  .conflict-banner strong{font-size:14px;}
+  /* small warning tag: clay fill, ink text */
+  .warn-tag{
+    display:inline-block;background:var(--warn);color:var(--on-accent);
+    font-weight:700;border-radius:4px;padding:6px 9px;
+  }
+  .warn-tag.sm{font-size:11px;padding:1px 6px;margin-left:2px;}
+
+  /* ===== WIZARD ===== */
+  .wizard-steps{display:flex;gap:0;margin-bottom:16px;background:var(--bg);}
+  .wstep{
+    flex:1;text-align:center;
+    padding:4px 0 9px;
+    background:var(--bg);
+    border-bottom:2px solid var(--rule);
+    color:var(--text-dim);
+    font-size:13px;font-weight:700;
+    cursor:pointer;
+  }
+  .wstep.on{border-bottom:3px solid var(--accent);color:var(--accent);}
+  .wstep .num{font-family:var(--mono);margin-right:6px;}
+  .wpage{display:none;}
+  .wpage.on{display:block;}
+
+  /* ===== LOG ENTRIES ===== */
+  .log-entry{
+    background:var(--panel);
+    border-radius:10px;padding:12px 13px;margin-bottom:9px;
+  }
+  .le-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .le-name{font-weight:700;font-size:15px;}
+  .le-amt{font-family:var(--mono);font-weight:800;color:var(--accent);font-size:16px;}
+  .le-meta{font-size:12px;color:var(--text-dim);margin-top:5px;line-height:1.55;}
+  .le-del{
+    background:var(--panel);border:none;color:var(--text-dim);
+    font-size:12px;padding:8px 0 0;cursor:pointer;font-family:inherit;
+    text-decoration:underline;
+  }
+  .empty{
+    text-align:center;color:var(--text-dim);font-size:13px;
+    padding:32px 20px;border:2px dashed var(--rule);
+    border-radius:10px;line-height:1.6;
+  }
+
+  /* ===== HOME ===== */
+  .greet{margin-bottom:16px;}
+  .greet .hi{font-size:14px;color:var(--text-dim);}
+  .greet .nm{
+    font-family:"Arial Narrow",Arial,sans-serif;
+    font-size:32px;font-weight:900;line-height:1.1;margin:2px 0 4px;
+  }
+  .greet .sub{font-size:14px;color:var(--text-dim);}
+
+  /* ===== QUOTE DOC ===== */
+  .ticket{
+    background:var(--paper);color:var(--paper-text);
+    border-radius:10px;margin-top:14px;overflow:hidden;
+  }
+  .ticket-top{padding:18px 18px 14px;text-align:center;}
+  .ticket-top .eyebrow2{
+    font-size:10px;letter-spacing:.2em;text-transform:uppercase;
+    color:var(--paper-dim);font-weight:700;
+  }
+  .ticket-price{
+    font-family:var(--mono);
+    font-weight:800;font-size:46px;line-height:1;margin:6px 0 2px;
+  }
+  .ticket-price small{font-size:16px;font-weight:600;vertical-align:top;}
+  .ticket-caption{font-size:12px;color:var(--paper-dim);}
+  .perf{border-top:2px dashed var(--paper-rule);}
+  .ticket-body{padding:14px 18px 18px;}
+  .line{
+    display:flex;justify-content:space-between;gap:10px;
+    font-size:13px;padding:6px 0;border-bottom:1px dotted var(--paper-rule);
+  }
+  .line span:first-child{color:var(--paper-dim);}
+  .line span:last-child{font-family:var(--mono);font-weight:700;white-space:nowrap;}
+  .line.total{border-bottom:none;padding-top:11px;font-size:14px;}
+  .line.total span:first-child{color:var(--paper-text);font-weight:700;}
+  .line.total span:last-child{color:var(--bg);font-size:17px;}
+  .stamp-row{display:flex;gap:10px;margin-top:14px;}
+  .stamp{
+    flex:1;border:2px solid var(--paper-dim);border-radius:9px;
+    padding:9px 6px;text-align:center;transform:rotate(-1.2deg);
+  }
+  .stamp:nth-child(2){transform:rotate(1deg);}
+  .stamp-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--paper-dim);font-weight:700;}
+  .stamp-val{font-family:var(--mono);font-weight:800;font-size:18px;margin-top:2px;}
+
+  #quoteModal{
+    display:none;position:fixed;inset:0;
+    background:var(--bg);z-index:60;overflow-y:auto;
+    padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 40px);
+  }
+  body.quote-open #quoteModal{display:block;}
+  .quote-doc{
+    max-width:460px;margin:0 auto;
+    background:var(--paper);color:var(--paper-text);
+    border-radius:10px;overflow:hidden;
+  }
+  .quote-doc-head{background:var(--accent);color:var(--on-accent);padding:16px 18px;}
+  .quote-doc-head .eyebrow2{font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:800;}
+  .quote-doc-head h2{
+    font-family:"Arial Narrow",Arial,sans-serif;
+    font-weight:900;text-transform:uppercase;font-size:22px;margin:2px 0 0;
+  }
+  .quote-doc-body{padding:16px 18px 20px;}
+  .quote-meta{
+    display:flex;justify-content:space-between;gap:8px;
+    font-size:12px;color:var(--paper-dim);margin-bottom:14px;
+    padding-bottom:12px;border-bottom:1px dotted var(--paper-rule);
+  }
+  .quote-meta .k{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--paper-dim);display:block;}
+  .quote-meta .v{font-family:var(--mono);font-weight:700;color:var(--paper-text);}
+  .qlabel{
+    font-size:10px;text-transform:uppercase;letter-spacing:.12em;
+    color:var(--paper-dim);font-weight:700;margin:14px 0 6px;
+  }
+  .quote-parties{
+    display:grid;grid-template-columns:1fr 1fr;gap:16px;
+    padding-bottom:12px;border-bottom:1px dotted var(--paper-rule);
+  }
+  .quote-parties .qlabel{margin:0 0 6px;}
+  .qparty{font-size:14px;font-weight:700;color:var(--paper-text);overflow-wrap:anywhere;}
+  .qparty-sub{font-size:13px;color:var(--paper-dim);margin-top:3px;overflow-wrap:anywhere;}
+  .quote-doc .line.total{border-top:2px solid var(--bg);margin-top:8px;padding-top:12px;font-size:16px;}
+  .quote-doc .line.total span:last-child{font-size:22px;}
+  .qfoot{font-size:11px;color:var(--paper-dim);margin-top:14px;line-height:1.5;}
+  .quote-actions{max-width:460px;margin:14px auto 0;display:flex;gap:8px;}
+  .quote-actions button{
+    flex:1;padding:14px 6px;border-radius:9px;
+    font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;
+    border:none;
+  }
+  .qa-pdf{background:var(--accent);color:var(--on-accent);}
+  .qa-copy{background:var(--panel);color:var(--text);}
+  .qa-close{background:var(--panel-alt);color:var(--text);}
+  #copyFallback,#pdfResult{max-width:460px;margin:12px auto 0;display:none;}
+  #copyFallback{
+    background:var(--panel);color:var(--text);
+    border-radius:8px;padding:10px;font-size:11.5px;
+    font-family:var(--mono);white-space:pre-wrap;
+  }
+  #pdfFrame{width:100%;height:420px;margin-top:10px;border:none;border-radius:8px;background:var(--paper);}
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px);
+    background:var(--sage);color:var(--on-accent);
+    padding:12px 18px;border-radius:8px;
+    font-size:13px;font-weight:700;z-index:55;
+    max-width:88%;text-align:center;
+    display:none;
+  }
+  .toast.show{display:block;}
+  @media print{
+    body *{visibility:hidden !important;}
+    #quoteModal,#quoteModal *{visibility:visible !important;}
+    #quoteModal{position:absolute !important;inset:auto !important;left:0;top:0;width:100%;
+      background:#fff !important;padding:0 !important;display:block !important;}
+    .quote-actions,#copyFallback,#pdfResult{display:none !important;}
+    *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <button type="button" class="icon-btn" id="menuBtn" aria-label="Menu">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <h1>ROUTE <span class="gold">TICKET</span></h1>
+  <div class="top-right">
+    <div class="bell-wrap">
+      <button type="button" class="icon-btn" id="bellBtn" aria-label="Alerts">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      </button>
+      <span class="bell-dot" id="bellDot"></span>
+    </div>
+    <button type="button" class="icon-btn plus" id="newJobBtn" aria-label="New job">+</button>
+  </div>
+</div>
+
+<!-- DRAWER -->
+<div class="drawer-scrim" id="drawerScrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span class="dh-title">Settings</span>
+    <button type="button" id="drawerClose">×</button>
+  </div>
+
+  <div class="lock-banner">
+    These are your business defaults. They load into every new job automatically, so you only set them once.
+  </div>
+
+  <div class="panel">
+    <h2>Your business</h2>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Business name</span></div>
+      <input type="text" id="bizName" list="bizNameList" placeholder="Green Route Lawn Care" autocomplete="off">
+      <datalist id="bizNameList"></datalist>
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Phone</span></div>
+      <input type="tel" id="bizPhone" list="bizPhoneList" placeholder="(555) 123-4567" autocomplete="off">
+      <datalist id="bizPhoneList"></datalist>
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Worker on job</span></div>
+      <input type="text" id="workerName" list="workerList" placeholder="e.g. Alex" autocomplete="off">
+      <datalist id="workerList"></datalist>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Rates &amp; targets</h2>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Target pay rate</span><span class="row-val" id="val-wage">$40/hr</span></div>
+      <input type="range" id="wage" min="15" max="100" step="1" value="40">
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Business margin</span><span class="row-val" id="val-margin">20%</span></div>
+      <input type="range" id="margin" min="0" max="60" step="5" value="20">
+      <div class="note">Covers taxes, downtime, equipment replacement, insurance.</div>
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Minimum charge</span><span class="row-val" id="val-floor">$45</span></div>
+      <input type="range" id="floor" min="0" max="150" step="5" value="45">
+      <div class="note">No job goes out below this, however small.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Vehicle &amp; fuel</h2>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Gas price</span><span class="row-val" id="val-gas">$5.25/gal</span></div>
+      <input type="range" id="gas" min="2" max="8" step="0.05" value="5.25">
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Truck fuel economy</span><span class="row-val" id="val-mpg">18 mpg</span></div>
+      <input type="range" id="mpg" min="8" max="40" step="1" value="18">
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Typical drive time</span><span class="row-val" id="val-defdrive">25 min</span></div>
+      <input type="range" id="defDrive" min="5" max="60" step="1" value="25">
+      <div class="note">Starting value for new jobs. Adjustable per job.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Standard fees</h2>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Overgrowth surcharge</span><span class="row-val" id="val-ovgFee">$20</span></div>
+      <input type="range" id="ovgFee" min="0" max="100" step="5" value="20">
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Pet waste fee</span><span class="row-val" id="val-petFee">$10</span></div>
+      <input type="range" id="petFeeAmt" min="0" max="50" step="5" value="10">
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Repeat customer discount</span><span class="row-val" id="val-repDisc">10%</span></div>
+      <input type="range" id="repeatDisc" min="0" max="40" step="5" value="10">
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Units &amp; display</h2>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Yard size unit</span></div>
+      <select id="unitSel">
+        <option value="sqft" selected>Square feet (sq ft)</option>
+        <option value="sqm">Square meters (m²)</option>
+        <option value="sqyd">Square yards (sq yd)</option>
+        <option value="acre">Acres</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Workday start</span><span class="row-val" id="val-dayStart">7 AM</span></div>
+      <input type="range" id="dayStart" min="4" max="12" step="1" value="7">
+    </div>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Workday end</span><span class="row-val" id="val-dayEnd">6 PM</span></div>
+      <input type="range" id="dayEnd" min="13" max="22" step="1" value="18">
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Your data</h2>
+    <div class="note" style="margin-top:0;" id="storageStatus">Checking storage…</div>
+    <div class="note warn-tag" id="backupWarn" style="display:none;"></div>
+    <div class="btn-row" style="margin:12px 0 0;">
+      <button type="button" class="btn btn-ghost" id="backupBtn">Backup</button>
+      <button type="button" class="btn btn-ghost" id="restoreBtn">Restore</button>
+    </div>
+    <input type="file" id="restoreFile" accept=".json" style="display:none;">
+  </div>
+  <div class="note" style="text-align:center;">Route Ticket · all data stays on this device</div>
+</aside>
+
+<!-- ============ HOME ============ -->
+<section class="screen active" id="scr-home">
+  <div class="greet">
+    <div class="hi">Good morning,</div>
+    <div class="nm" id="greetName">there</div>
+    <div class="sub">Let's get some yards done.</div>
+  </div>
+
+  <div class="day-nav">
+    <button type="button" id="hPrev">‹</button>
+    <div class="day-label">
+      <div class="dn" id="hDayName">Today</div>
+      <div class="dd" id="hDayDate">—</div>
+    </div>
+    <button type="button" id="hNext">›</button>
+  </div>
+
+  <div class="stat-grid three">
+    <div class="stat-card"><div class="k">Jobs</div><div class="v" id="h-jobs">0</div></div>
+    <div class="stat-card"><div class="k">Booked</div><div class="v" id="h-hours">0h</div></div>
+    <div class="stat-card alt"><div class="k">Revenue</div><div class="v" id="h-rev">$0</div></div>
+  </div>
+
+  <div id="homeDay"></div>
+
+  <button type="button" class="btn btn-primary" id="homeNewQuote" style="margin-top:12px;">New quote</button>
+
+  <div class="panel" style="margin-top:14px;">
+    <h2>Week ahead</h2>
+    <div class="week-strip" id="hWeek"></div>
+  </div>
+</section>
+
+<!-- ============ CALCULATOR ============ -->
+<section class="screen" id="scr-calc">
+  <div class="wizard-steps">
+    <div class="wstep on" data-step="1"><span class="num">1</span>Property</div>
+    <div class="wstep" data-step="2"><span class="num">2</span>Services</div>
+    <div class="wstep" data-step="3"><span class="num">3</span>Results</div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="wpage on" id="wp1">
+    <div class="panel">
+      <h2>Customer</h2>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Name</span><span class="row-val" id="custStatus"></span></div>
+        <input type="text" id="custName" list="custList" placeholder="e.g. J. Alvarez" autocomplete="off">
+        <datalist id="custList"></datalist>
+        <div class="note" id="custHint" style="display:none;"></div>
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Phone</span></div>
+        <input type="tel" id="custPhone" placeholder="(555) 987-6543" autocomplete="off">
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Address</span></div>
+        <input type="text" id="custAddr" placeholder="142 Sycamore Dr." autocomplete="off">
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Property</h2>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Yard size</span><span class="row-val" id="val-sqft">1,100 sq ft</span></div>
+        <div class="unit-row">
+          <input type="number" id="sizeInput" value="1100" min="1" step="any">
+          <select id="unitSelJob">
+            <option value="sqft" selected>sq ft</option>
+            <option value="sqm">m²</option>
+            <option value="sqyd">sq yd</option>
+            <option value="acre">acres</option>
+          </select>
+        </div>
+        <input type="hidden" id="sqft" value="1100">
+        <div class="note">Backyard only — the area you'll actually mow.</div>
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Gate / access</span></div>
+        <select id="access">
+          <option value="1.0" selected>Standard gate — roll mower straight in</option>
+          <option value="1.15">Tight gate — squeeze or tilt to fit</option>
+          <option value="1.4">No side access — carry through house or over fence</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Obstacles &amp; terrain</span></div>
+        <select id="obstacles">
+          <option value="1.0" selected>Open — few obstacles</option>
+          <option value="1.2">Moderate — beds, trees, play equipment</option>
+          <option value="1.4">Heavy — slopes, tight trimming, clutter</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Drive time (one way)</span><span class="row-val" id="val-drive">25 min</span></div>
+        <input type="range" id="drive" min="1" max="60" step="1" value="25">
+      </div>
+    </div>
+
+    <button type="button" class="btn btn-primary" data-goto="2">Next: services →</button>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="wpage" id="wp2">
+    <div class="panel">
+      <h2>Grass height</h2>
+      <div class="seg" id="grassSeg">
+        <button type="button" data-g="0.9">Short</button>
+        <button type="button" class="on" data-g="1.0">Normal</button>
+        <button type="button" data-g="1.2">Tall</button>
+        <button type="button" data-g="1.45">Overgrown</button>
+      </div>
+      <div class="note" id="grassNote">Normal — standard cut, no extra passes.</div>
+    </div>
+
+    <div class="panel">
+      <h2>Included on every job</h2>
+      <div class="note" style="margin-top:0;">Mowing, weed eating / edging, and blow-down are part of the base price on every visit.</div>
+    </div>
+
+    <div class="panel">
+      <h2>Rubbish &amp; debris</h2>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Volume</span><span class="row-val" id="val-rubbish-label">Medium</span></div>
+        <select id="rubbish">
+          <option value="3">Light — a few clippings and sticks</option>
+          <option value="7" selected>Medium — bagged clippings, some trash</option>
+          <option value="15">Heavy — dump run required</option>
+        </select>
+      </div>
+      <div class="checkrow" id="petRow">
+        <span class="box">✓</span><span class="lbl">Pet waste removal</span>
+      </div>
+      <input type="checkbox" id="petWaste" style="display:none;">
+      <div class="sub-input" id="petfee-wrap">
+        <span class="u">Fee</span><input type="number" id="petFeeJob" value="10" min="0" step="5"><span class="u">added to quote</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Customer status</h2>
+      <div class="checkrow" id="repeatRow">
+        <span class="box">✓</span><span class="lbl">Repeat customer</span>
+      </div>
+      <input type="checkbox" id="repeatCust" style="display:none;">
+      <div class="sub-input" id="repeat-wrap">
+        <span class="u">Discount</span><input type="number" id="repeatDiscJob" value="10" min="0" max="40" step="5"><span class="u">%</span>
+      </div>
+      <div class="note" id="repeatNote">Detected automatically from your job log.</div>
+    </div>
+
+    <div class="panel">
+      <h2>Schedule this job</h2>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Date</span></div>
+        <input type="date" id="schedDate">
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Arrival time</span></div>
+        <input type="time" id="schedTime" value="09:00">
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <div class="row-head"><span class="row-label">Estimated block</span><span class="row-val" id="schedBlock">—</span></div>
+        <div class="note" id="schedConflict"></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" data-goto="1">← Back</button>
+      <button type="button" class="btn btn-primary" data-goto="3">See price →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="wpage" id="wp3">
+    <div class="ticket">
+      <div class="ticket-top">
+        <div class="eyebrow2">Suggested Charge</div>
+        <div class="ticket-price"><small>$</small><span id="price">0</span></div>
+        <div class="ticket-caption" id="price-caption">mow · weed eat · rubbish removal</div>
+      </div>
+      <div class="perf"></div>
+      <div class="ticket-body">
+        <div class="line"><span>Mow + weed eat</span><span id="l-mowtime">–</span></div>
+        <div class="line"><span>Rubbish removal</span><span id="l-rubtime">–</span></div>
+        <div class="line"><span>Load / unload</span><span id="l-loadtime">–</span></div>
+        <div class="line"><span>Drive (round trip)</span><span id="l-drivetime">–</span></div>
+        <div class="line total"><span>Total time</span><span id="l-totaltime">–</span></div>
+
+        <div class="line" style="margin-top:8px;"><span>Truck fuel</span><span id="l-fuel">–</span></div>
+        <div class="line"><span>Push mower fuel</span><span id="l-mowergas">–</span></div>
+        <div class="line"><span>Weed eater fuel + oil</span><span id="l-trimgas">–</span></div>
+        <div class="line"><span>Trimmer line</span><span id="l-trimline">–</span></div>
+        <div class="line"><span>Equipment wear</span><span id="l-wear">–</span></div>
+        <div class="line"><span>Disposal / bags</span><span id="l-disposal">–</span></div>
+        <div class="line"><span>Pet waste disposal</span><span id="l-petcost">–</span></div>
+        <div class="line"><span>Overgrowth surcharge</span><span id="l-surcharge">–</span></div>
+        <div class="line"><span>Pet waste fee</span><span id="l-petfee">–</span></div>
+        <div class="line"><span>Repeat discount</span><span id="l-repeat">–</span></div>
+        <div class="line total"><span>Hard costs</span><span id="l-hardcosts">–</span></div>
+
+        <div class="stamp-row">
+          <div class="stamp"><div class="stamp-label">You keep</div><div class="stamp-val" id="stamp-profit">$0</div></div>
+          <div class="stamp"><div class="stamp-label">Real $ / hr</div><div class="stamp-val" id="stamp-hourly">$0</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:12px;">
+      <h2>Quote details</h2>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Quote ID</span></div>
+        <div class="unit-row">
+          <input type="text" id="quoteId" value="LPC001">
+          <button type="button" class="btn btn-ghost" id="bumpId" style="width:60px;padding:11px 0;font-size:13px;">+1</button>
+        </div>
+        <div class="note" id="quoteIdNote" style="display:none;"></div>
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Quote date</span></div>
+        <input type="date" id="quoteDate">
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Point of contact</span></div>
+        <input type="text" id="pocName" list="workerList" autocomplete="off">
+      </div>
+      <div class="row">
+        <div class="row-head"><span class="row-label">Contact phone</span></div>
+        <input type="tel" id="pocPhone" autocomplete="off">
+        <div class="note">Printed on the customer's quote. Leave blank to use the worker and business phone from Settings.</div>
+      </div>
+    </div>
+
+    <button type="button" class="btn btn-primary" id="generateBtn">Generate quote</button>
+    <div class="btn-row">
+      <button type="button" class="btn btn-outline-2" id="scheduleBtn">Schedule job</button>
+      <button type="button" class="btn btn-outline" id="saveLogBtn">Log as completed</button>
+    </div>
+    <button type="button" class="btn btn-ghost" data-goto="2">← Back to services</button>
+    <div class="note" style="text-align:center;" id="saveNote"></div>
+  </div>
+</section>
+
+<!-- ============ SCHEDULE ============ -->
+<section class="screen" id="scr-sched">
+  <div class="seg sm" id="schedViewSeg" style="margin-bottom:12px;">
+    <button type="button" class="on" data-view="day">Day</button>
+    <button type="button" data-view="week">Week</button>
+  </div>
+
+  <div class="day-nav">
+    <button type="button" id="dayPrev">‹</button>
+    <div class="day-label">
+      <div class="dn" id="dayName">Today</div>
+      <div class="dd" id="dayDate">—</div>
+    </div>
+    <button type="button" id="dayNext">›</button>
+  </div>
+  <button type="button" class="btn btn-ghost" id="dayToday" style="font-size:13px;padding:11px;margin-bottom:12px;">Jump to today</button>
+
+  <div class="stat-grid three">
+    <div class="stat-card"><div class="k">Jobs</div><div class="v" id="d-jobs">0</div></div>
+    <div class="stat-card"><div class="k">Booked</div><div class="v" id="d-hours">0h</div></div>
+    <div class="stat-card alt"><div class="k">Revenue</div><div class="v" id="d-rev">$0</div></div>
+  </div>
+
+  <div id="conflictBanner" class="conflict-banner" style="display:none;"></div>
+  <div id="dayList"></div>
+  <div id="weekView" style="display:none;"></div>
+
+  <div class="panel" style="margin-top:14px;">
+    <h2>Week ahead</h2>
+    <div class="week-strip" id="weekStrip"></div>
+  </div>
+</section>
+
+<!-- ============ JOBS ============ -->
+<section class="screen" id="scr-jobs">
+  <div class="seg sm" id="periodSeg" style="margin-bottom:12px;">
+    <button type="button" class="on" data-p="all">All Time</button>
+    <button type="button" data-p="ytd">This Year</button>
+    <button type="button" data-p="q">Quarter</button>
+    <button type="button" data-p="30">30 Days</button>
+  </div>
+  <select id="logPeriod" style="display:none;"><option value="all" selected></option></select>
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="k">Gross revenue</div><div class="v" id="s-revenue">$0</div></div>
+    <div class="stat-card alt"><div class="k">Deductible costs</div><div class="v" id="s-costs">$0</div></div>
+    <div class="stat-card total"><div class="k">Net profit</div><div class="v" id="s-profit">$0</div></div>
+    <div class="stat-card"><div class="k">Jobs completed</div><div class="v" id="s-jobs">0</div></div>
+    <div class="stat-card"><div class="k">Hours worked</div><div class="v" id="s-hours">0</div></div>
+    <div class="stat-card"><div class="k">Average per hour</div><div class="v" id="s-hourly">$0</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Set aside for taxes</h2>
+    <div class="row">
+      <div class="row-head"><span class="row-label">Estimated tax rate</span><span class="row-val" id="val-taxrate">25%</span></div>
+      <input type="range" id="taxrate" min="0" max="45" step="1" value="25">
+    </div>
+    <div class="stat-card alt" style="margin-top:4px;">
+      <div class="k">Recommended set-aside</div><div class="v" id="s-taxset">$0</div>
+    </div>
+    <div class="note">Rough self-employment estimate on net profit. Confirm your rate with a tax professional.</div>
+  </div>
+
+  <div class="btn-row">
+    <button type="button" class="btn btn-primary" id="exportXlsxBtn">Export Excel</button>
+    <button type="button" class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
+  </div>
+  <div class="note" style="text-align:center;margin-bottom:12px;" id="logNote"></div>
+  <div id="logList"></div>
+</section>
+
+<!-- BOTTOM NAV -->
+<nav class="bottomnav">
+  <button type="button" class="navbtn active" data-scr="home">
+    <svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+    Home
+  </button>
+  <button type="button" class="navbtn" data-scr="calc">
+    <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M16 15h0M8 19h6"/></svg>
+    Calculator
+  </button>
+  <button type="button" class="navbtn" data-scr="sched">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+    Schedule
+  </button>
+  <button type="button" class="navbtn" data-scr="jobs">
+    <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h0M3 12h0M3 18h0"/></svg>
+    Jobs
+  </button>
+</nav>
+
+<!-- QUOTE MODAL -->
+<div id="quoteModal">
+  <div class="quote-doc">
+    <div class="quote-doc-head">
+      <div class="eyebrow2">Service Quote</div>
+      <h2 id="q-bizname">Your Lawn Care Business</h2>
+    </div>
+    <div class="quote-doc-body">
+      <div class="quote-meta">
+        <div><span class="k">Quote #</span><span class="v" id="q-id">LPC001</span></div>
+        <div><span class="k">Date</span><span class="v" id="q-date">—</span></div>
+        <div><span class="k">Valid until</span><span class="v" id="q-valid">—</span></div>
+      </div>
+      <div class="quote-parties">
+        <div>
+          <div class="qlabel">Billed to</div>
+          <div class="qparty" id="q-custname">Customer</div>
+          <div class="qparty-sub" id="q-custaddr"></div>
+          <div class="qparty-sub" id="q-custphone"></div>
+        </div>
+        <div id="q-poc">
+          <div class="qlabel">Point of contact</div>
+          <div class="qparty" id="q-pocname"></div>
+          <div class="qparty-sub" id="q-pocphone"></div>
+        </div>
+      </div>
+      <div class="qlabel">Services</div>
+      <div class="line"><span id="q-service1">Mowing &amp; weed eating</span><span id="q-service1-price">$0</span></div>
+      <div class="line"><span id="q-service2">Rubbish removal</span><span id="q-service2-price">$0</span></div>
+      <div class="line" id="q-service3-row" style="display:none;"><span id="q-service3">Overgrowth surcharge</span><span id="q-service3-price">$0</span></div>
+      <div class="line" id="q-service4-row" style="display:none;"><span>Pet waste cleanup &amp; handling</span><span id="q-service4-price">$0</span></div>
+      <div class="line" id="q-service5-row" style="display:none;"><span>Repeat customer discount</span><span id="q-service5-price">$0</span></div>
+      <div class="line total"><span>Total due</span><span id="q-total">$0</span></div>
+      <div class="qfoot" id="q-contact">Questions? Reach out anytime.</div>
+      <div class="qfoot">Quote valid for 14 days from date issued. Price reflects a single visit unless otherwise agreed.</div>
+    </div>
+  </div>
+  <div class="quote-actions">
+    <button type="button" class="qa-pdf" id="exportPdfBtn">Export PDF</button>
+    <button type="button" class="qa-copy" id="copyBtn">Copy text</button>
+    <button type="button" class="qa-close" id="closeBtn">Close</button>
+  </div>
+  <div class="note" style="text-align:center;max-width:460px;margin:8px auto 0;" id="printNote"></div>
+  <div id="pdfResult">
+    <a id="pdfLink" href="#" target="_blank" rel="noopener"
+       style="display:block;text-align:center;background:var(--accent);color:var(--on-accent);text-decoration:none;padding:14px;border-radius:9px;font-weight:800;font-size:14px;">Open / Save PDF →</a>
+    <iframe id="pdfFrame"></iframe>
+  </div>
+  <div id="copyFallback"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+/* ============ HELPERS ============ */
+function fmtMoney(n){ return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtMin(n){ return Math.round(n) + " min"; }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function plusDaysISO(d){ const x=new Date(); x.setDate(x.getDate()+d); return x.toISOString().slice(0,10); }
+function prettyDate(iso){
+  if(!iso) return "—";
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function loadJSON(key, fb){
+  try{ return JSON.parse(localStorage.getItem(key) || JSON.stringify(fb)); }catch(e){ return fb; }
+}
+function saveJSON(key, v){
+  try{ localStorage.setItem(key, JSON.stringify(v)); return true; }catch(e){ return false; }
+}
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function hourLabel(h){
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return h12 + ' ' + ampm;
+}
+
+/* ============ UNITS ============ */
+const UNITS = {
+  sqft: {label:'sq ft', toSqft: v => v,            fromSqft: v => v,            dec:0},
+  sqm:  {label:'m²',    toSqft: v => v * 10.7639,  fromSqft: v => v / 10.7639,  dec:1},
+  sqyd: {label:'sq yd', toSqft: v => v * 9,        fromSqft: v => v / 9,        dec:1},
+  acre: {label:'acres', toSqft: v => v * 43560,    fromSqft: v => v / 43560,    dec:3}
+};
+function currentUnit(){ return document.getElementById('unitSelJob').value || 'sqft'; }
+function displaySize(sqft){
+  const u = UNITS[currentUnit()];
+  const v = u.fromSqft(sqft);
+  return v.toLocaleString('en-US',{maximumFractionDigits:u.dec}) + ' ' + u.label;
+}
+
+/* ============ SETTINGS ============ */
+const SET_KEY = 'lpc_settings_v1';
+const SETTING_IDS = ['wage','margin','floor','gas','mpg','defDrive','ovgFee','petFeeAmt',
+                     'repeatDisc','dayStart','dayEnd'];
+
+function loadSettings(){
+  return loadJSON(SET_KEY, {});
+}
+function saveSettings(){
+  const s = loadSettings();
+  SETTING_IDS.forEach(id => { s[id] = document.getElementById(id).value; });
+  s.unit = document.getElementById('unitSel').value;
+  s.bizName = document.getElementById('bizName').value;
+  s.bizPhone = document.getElementById('bizPhone').value;
+  s.worker = document.getElementById('workerName').value;
+  saveJSON(SET_KEY, s);
+}
+function applySettings(){
+  const s = loadSettings();
+  SETTING_IDS.forEach(id => {
+    if(s[id] !== undefined) document.getElementById(id).value = s[id];
+  });
+  if(s.unit){
+    document.getElementById('unitSel').value = s.unit;
+    document.getElementById('unitSelJob').value = s.unit;
+  }
+  if(s.bizName) document.getElementById('bizName').value = s.bizName;
+  if(s.bizPhone) document.getElementById('bizPhone').value = s.bizPhone;
+  if(s.worker) document.getElementById('workerName').value = s.worker;
+
+  // seed per-job fields from the locked defaults
+  document.getElementById('drive').value = s.defDrive || 25;
+  document.getElementById('petFeeJob').value = s.petFeeAmt || 10;
+  document.getElementById('repeatDiscJob').value = s.repeatDisc || 10;
+  renderSettingLabels();
+}
+function renderSettingLabels(){
+  const g = id => document.getElementById(id);
+  g('val-wage').textContent    = '$' + g('wage').value + '/hr';
+  g('val-margin').textContent  = g('margin').value + '%';
+  g('val-floor').textContent   = '$' + g('floor').value;
+  g('val-gas').textContent     = '$' + parseFloat(g('gas').value).toFixed(2) + '/gal';
+  g('val-mpg').textContent     = g('mpg').value + ' mpg';
+  g('val-defdrive').textContent= g('defDrive').value + ' min';
+  g('val-ovgFee').textContent  = '$' + g('ovgFee').value;
+  g('val-petFee').textContent  = '$' + g('petFeeAmt').value;
+  g('val-repDisc').textContent = g('repeatDisc').value + '%';
+  g('val-dayStart').textContent= hourLabel(parseInt(g('dayStart').value,10));
+  g('val-dayEnd').textContent  = hourLabel(parseInt(g('dayEnd').value,10));
+}
+
+SETTING_IDS.forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    renderSettingLabels();
+    saveSettings();
+    // keep job fields aligned with defaults the user just changed
+    if(id === 'defDrive') document.getElementById('drive').value = document.getElementById('defDrive').value;
+    if(id === 'petFeeAmt') document.getElementById('petFeeJob').value = document.getElementById('petFeeAmt').value;
+    if(id === 'repeatDisc') document.getElementById('repeatDiscJob').value = document.getElementById('repeatDisc').value;
+    recalc();
+    renderSchedule();
+  });
+});
+document.getElementById('unitSel').addEventListener('change', () => {
+  const u = document.getElementById('unitSel').value;
+  const sqft = parseFloat(document.getElementById('sqft').value) || 1100;
+  document.getElementById('unitSelJob').value = u;
+  document.getElementById('sizeInput').value =
+    parseFloat(UNITS[u].fromSqft(sqft).toFixed(UNITS[u].dec));
+  saveSettings();
+  recalc();
+});
+['bizName','bizPhone','workerName'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => { saveSettings(); rememberBiz(); renderGreeting(); });
+});
+
+/* ============ DRAWER ============ */
+function openDrawer(){
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerScrim').classList.add('open');
+}
+function closeDrawer(){
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerScrim').classList.remove('open');
+}
+document.getElementById('menuBtn').addEventListener('click', openDrawer);
+document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+document.getElementById('drawerScrim').addEventListener('click', closeDrawer);
+
+/* ============ NAVIGATION ============ */
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.toggle('active', s.id === 'scr-' + name);
+  });
+  document.querySelectorAll('.navbtn').forEach(b => {
+    b.classList.toggle('active', b.dataset.scr === name);
+  });
+  if(name === 'sched') renderSchedule();
+  if(name === 'jobs') renderLog();
+  if(name === 'home') renderHome();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.navbtn').forEach(b => {
+  b.addEventListener('click', () => showScreen(b.dataset.scr));
+});
+document.getElementById('newJobBtn').addEventListener('click', () => { gotoStep(1); showScreen('calc'); });
+document.getElementById('homeNewQuote').addEventListener('click', () => { gotoStep(1); showScreen('calc'); });
+document.getElementById('bellBtn').addEventListener('click', () => {
+  const items = loadSched().filter(s => s.date === todayISO());
+  const clashes = findConflicts(items);
+  if(clashes.length) toast(clashes.length + ' scheduling conflict today');
+  else if(items.length) toast(items.length + ' job' + (items.length>1?'s':'') + ' booked today');
+  else toast('Nothing booked today');
+});
+
+/* ============ WIZARD ============ */
+function gotoStep(n){
+  document.querySelectorAll('.wpage').forEach(p => p.classList.toggle('on', p.id === 'wp'+n));
+  document.querySelectorAll('.wstep').forEach(s => s.classList.toggle('on', s.dataset.step === String(n)));
+  if(String(n) === '3'){ refreshPocPlaceholders(); updateQuoteIdNote(); }
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('[data-goto]').forEach(b => {
+  b.addEventListener('click', () => gotoStep(b.dataset.goto));
+});
+document.querySelectorAll('.wstep').forEach(s => {
+  s.addEventListener('click', () => gotoStep(s.dataset.step));
+});
+
+/* ============ SEGMENTED CONTROLS ============ */
+let grassMult = 1.0;
+document.querySelectorAll('#grassSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#grassSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    grassMult = parseFloat(b.dataset.g);
+    const notes = {
+      '0.9':'Short — light cut, quicker pass.',
+      '1':'Normal — standard cut, no extra passes.',
+      '1.2':'Tall — slower pass, more clippings.',
+      '1.45':'Overgrown — multiple passes, surcharge applies.'
+    };
+    document.getElementById('grassNote').textContent = notes[String(grassMult)] || '';
+    recalc();
+  });
+});
+
+function bindCheckRow(rowId, cbId, wrapId){
+  const row = document.getElementById(rowId);
+  const cb = document.getElementById(cbId);
+  row.addEventListener('click', () => {
+    cb.checked = !cb.checked;
+    row.classList.toggle('on', cb.checked);
+    if(wrapId) document.getElementById(wrapId).classList.toggle('show', cb.checked);
+    recalc();
+  });
+}
+bindCheckRow('petRow','petWaste','petfee-wrap');
+bindCheckRow('repeatRow','repeatCust','repeat-wrap');
+// A tap on the repeat row is the user's own choice, so the app stops managing it.
+document.getElementById('repeatRow').addEventListener('click', () => { repeatAutoApplied = false; });
+
+document.querySelectorAll('#periodSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#periodSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    document.getElementById('logPeriod').innerHTML = '<option value="'+b.dataset.p+'" selected></option>';
+    renderLog();
+  });
+});
+
+let schedView = 'day';
+document.querySelectorAll('#schedViewSeg button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#schedViewSeg button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    schedView = b.dataset.view;
+    renderSchedule();
+  });
+});
+
+/* ============ SIZE INPUT ============ */
+function syncSizeToSqft(){
+  const u = currentUnit();
+  const raw = parseFloat(document.getElementById('sizeInput').value) || 0;
+  const sqft = UNITS[u].toSqft(raw);
+  document.getElementById('sqft').value = sqft > 0 ? sqft : 1;
+}
+document.getElementById('sizeInput').addEventListener('input', () => { syncSizeToSqft(); recalc(); });
+document.getElementById('unitSelJob').addEventListener('change', () => {
+  const newU = document.getElementById('unitSelJob').value;
+  const sqft = parseFloat(document.getElementById('sqft').value) || 1100;
+  document.getElementById('sizeInput').value =
+    parseFloat(UNITS[newU].fromSqft(sqft).toFixed(UNITS[newU].dec));
+  document.getElementById('unitSel').value = newU;
+  saveSettings();
+  recalc();
+});
+
+/* ============ PRICING ENGINE ============ */
+let state = {sqft:1100, rubbishLabel:"Medium", overgrown:false, surchargeAmt:0, price:0};
+
+function recalc(){
+  const sqft = parseFloat(document.getElementById('sqft').value) || 1100;
+  const rubbishSel = document.getElementById('rubbish');
+  const disposalCost = parseFloat(rubbishSel.value);
+  const rubbishLabelMap = {"3":"Light","7":"Medium","15":"Heavy"};
+  document.getElementById('val-rubbish-label').textContent = rubbishLabelMap[rubbishSel.value];
+
+  const overgrown = grassMult >= 1.45;
+  const surchargeAmt = overgrown ? parseFloat(document.getElementById('ovgFee').value || 0) : 0;
+
+  const driveOneWay = parseFloat(document.getElementById('drive').value);
+  const gasPrice = parseFloat(document.getElementById('gas').value);
+  const mpg = parseFloat(document.getElementById('mpg').value);
+  const wage = parseFloat(document.getElementById('wage').value);
+  const marginPct = parseFloat(document.getElementById('margin').value);
+  const floor = parseFloat(document.getElementById('floor').value);
+
+  document.getElementById('val-sqft').textContent = displaySize(sqft);
+  document.getElementById('val-drive').textContent = driveOneWay + " min";
+
+  const accessMult = parseFloat(document.getElementById('access').value);
+  const obstMult = parseFloat(document.getElementById('obstacles').value);
+  const petWaste = document.getElementById('petWaste').checked;
+  const petFee = petWaste ? parseFloat(document.getElementById('petFeeJob').value || 0) : 0;
+  const repeatCust = document.getElementById('repeatCust').checked;
+  const repeatDiscPct = repeatCust ? parseFloat(document.getElementById('repeatDiscJob').value || 0) : 0;
+
+  const scale = sqft / 1100;
+  const difficulty = accessMult * obstMult * grassMult;
+  const mowMin = 12 * scale * difficulty;
+  const trimMin = 10 * scale * difficulty;
+  const rubbishMinMap = {"3":10, "7":18, "15":30};
+  const rubbishMin = rubbishMinMap[rubbishSel.value] + (petWaste ? 8 : 0);
+  const loadMin = 10;
+  const driveRoundTripMin = driveOneWay * 2;
+  const totalMin = mowMin + trimMin + rubbishMin + loadMin + driveRoundTripMin;
+  const totalHours = totalMin / 60;
+  const mowShareMin = mowMin + trimMin + loadMin + driveRoundTripMin;
+  const rubbishShareMin = rubbishMin;
+
+  const avgSpeed = 30;
+  const miles = (driveRoundTripMin/60) * avgSpeed;
+  const fuelCost = (miles / mpg) * gasPrice;
+  const mowerRunHrs = mowMin / 60;
+  const trimmerRunHrs = trimMin / 60;
+  const mowerGas = mowerRunHrs * 0.5 * gasPrice;
+  const trimmerGas = trimmerRunHrs * 0.25 * gasPrice * 1.10;
+  const trimmerLine = trimmerRunHrs * 0.45;
+  const equipWear = (mowerRunHrs * 1.10) + (trimmerRunHrs * 0.85);
+  const petDisposal = petWaste ? 2 : 0;
+  const hardCosts = fuelCost + mowerGas + trimmerGas + trimmerLine + equipWear + disposalCost + petDisposal;
+
+  const laborCost = wage * totalHours;
+  const basePrice = laborCost + hardCosts;
+  const marginAmt = basePrice * (marginPct/100);
+  let suggestedPrice = basePrice + marginAmt + surchargeAmt + petFee;
+  const repeatDiscAmt = suggestedPrice * (repeatDiscPct/100);
+  suggestedPrice -= repeatDiscAmt;
+  if(suggestedPrice < floor) suggestedPrice = floor;
+
+  const profit = suggestedPrice - hardCosts;
+  const realHourly = suggestedPrice / totalHours;
+
+  const g = id => document.getElementById(id);
+  g('price').textContent = Math.round(suggestedPrice).toLocaleString();
+  g('price-caption').textContent = (overgrown ? "overgrown · " : "") + "mow · weed eat · rubbish removal";
+  g('l-mowtime').textContent = fmtMin(mowMin+trimMin);
+  g('l-rubtime').textContent = fmtMin(rubbishMin);
+  g('l-loadtime').textContent = fmtMin(loadMin);
+  g('l-drivetime').textContent = fmtMin(driveRoundTripMin);
+  g('l-totaltime').textContent = fmtMin(totalMin) + " (" + totalHours.toFixed(2) + " hr)";
+  g('l-fuel').textContent = "$" + fmtMoney(fuelCost);
+  g('l-mowergas').textContent = "$" + fmtMoney(mowerGas);
+  g('l-trimgas').textContent = "$" + fmtMoney(trimmerGas);
+  g('l-trimline').textContent = "$" + fmtMoney(trimmerLine);
+  g('l-wear').textContent = "$" + fmtMoney(equipWear);
+  g('l-disposal').textContent = "$" + fmtMoney(disposalCost);
+  g('l-petcost').textContent = petWaste ? "$" + fmtMoney(petDisposal) : "—";
+  g('l-surcharge').textContent = overgrown ? "$" + fmtMoney(surchargeAmt) : "—";
+  g('l-petfee').textContent = petWaste ? "+$" + fmtMoney(petFee) : "—";
+  g('l-repeat').textContent = repeatCust ? "−$" + fmtMoney(repeatDiscAmt) : "—";
+  g('l-hardcosts').textContent = "$" + fmtMoney(hardCosts);
+  g('stamp-profit').textContent = "$" + Math.round(profit);
+  g('stamp-hourly').textContent = "$" + realHourly.toFixed(0);
+
+  const roundedTotal = Math.round(suggestedPrice);
+  const nonSurchargeTotal = roundedTotal - surchargeAmt - petFee + Math.round(repeatDiscAmt);
+  const rubbishPrice = Math.round(nonSurchargeTotal * (rubbishShareMin / totalMin));
+  const mowPrice = nonSurchargeTotal - rubbishPrice;
+
+  state = {
+    sqft: sqft, sizeLabel: displaySize(sqft),
+    rubbishLabel: rubbishLabelMap[rubbishSel.value],
+    overgrown: overgrown, surchargeAmt: surchargeAmt,
+    petWaste: petWaste, petFee: petFee,
+    repeatCust: repeatCust, repeatDiscAmt: Math.round(repeatDiscAmt),
+    price: roundedTotal, mowPrice: mowPrice, mowHours: mowShareMin/60,
+    rubbishPrice: rubbishPrice, rubbishHours: rubbishShareMin/60,
+    totalHours: totalHours, hardCosts: hardCosts,
+    truckFuel: fuelCost, mowerFuel: mowerGas, trimFuel: trimmerGas,
+    trimLine: trimmerLine, wear: equipWear, disposal: disposalCost + petDisposal
+  };
+  updateSchedPreview();
+}
+
+['rubbish','access','obstacles','drive','petFeeJob','repeatDiscJob'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', recalc);
+  el.addEventListener('change', recalc);
+});
+
+/* ============ PROFILES ============ */
+const BIZ_KEY = 'lpc_biz_profiles';
+const CUST_KEY = 'lpc_cust_profiles';
+function loadBiz(){ return loadJSON(BIZ_KEY, {names:[],phones:[],workers:[]}); }
+function loadCustomers(){ return loadJSON(CUST_KEY, {}); }
+function pushUnique(arr, v){
+  if(!v) return arr;
+  const i = arr.indexOf(v); if(i>-1) arr.splice(i,1);
+  arr.unshift(v); return arr.slice(0,25);
+}
+function fillDatalist(id, vals){
+  document.getElementById(id).innerHTML = vals.map(v => '<option value="'+escapeHtml(v)+'"></option>').join('');
+}
+function refreshBizLists(){
+  const b = loadBiz();
+  fillDatalist('bizNameList', b.names);
+  fillDatalist('bizPhoneList', b.phones);
+  fillDatalist('workerList', b.workers);
+}
+function refreshCustList(){ fillDatalist('custList', Object.keys(loadCustomers()).sort()); }
+function rememberBiz(){
+  const b = loadBiz();
+  b.names = pushUnique(b.names, document.getElementById('bizName').value.trim());
+  b.phones = pushUnique(b.phones, document.getElementById('bizPhone').value.trim());
+  b.workers = pushUnique(b.workers, document.getElementById('workerName').value.trim());
+  saveJSON(BIZ_KEY, b);
+  refreshBizLists();
+}
+function rememberCustomer(){
+  const name = document.getElementById('custName').value.trim();
+  if(!name) return;
+  const c = loadCustomers();
+  const key = Object.keys(c).find(k => k.toLowerCase() === name.toLowerCase()) || name;
+  c[key] = {
+    phone: document.getElementById('custPhone').value.trim() || (c[key]||{}).phone || '',
+    address: document.getElementById('custAddr').value.trim() || (c[key]||{}).address || ''
+  };
+  saveJSON(CUST_KEY, c);
+  refreshCustList();
+}
+// True only while the repeat discount is on because the app detected a repeat
+// customer. Switching to a customer with no completed jobs turns it back off;
+// a discount the user ticked by hand is left alone.
+let repeatAutoApplied = false;
+function setRepeat(on){
+  document.getElementById('repeatCust').checked = on;
+  document.getElementById('repeatRow').classList.toggle('on', on);
+  document.getElementById('repeat-wrap').classList.toggle('show', on);
+  recalc();
+}
+function clearAutoRepeat(){
+  if(repeatAutoApplied && document.getElementById('repeatCust').checked) setRepeat(false);
+  repeatAutoApplied = false;
+}
+function applyCustomerProfile(){
+  const name = document.getElementById('custName').value.trim();
+  const status = document.getElementById('custStatus');
+  const hint = document.getElementById('custHint');
+  if(!name){ status.textContent=''; hint.style.display='none'; clearAutoRepeat(); return; }
+  const c = loadCustomers();
+  const key = Object.keys(c).find(k => k.toLowerCase() === name.toLowerCase());
+  if(!key){
+    status.textContent='New'; status.style.color='var(--text-dim)';
+    hint.style.display='none'; clearAutoRepeat(); return;
+  }
+  const p = c[key];
+  if(p.phone && !document.getElementById('custPhone').value) document.getElementById('custPhone').value = p.phone;
+  if(p.address && !document.getElementById('custAddr').value) document.getElementById('custAddr').value = p.address;
+
+  const jobs = loadLog().filter(e => (e.customer||'').toLowerCase() === key.toLowerCase());
+  if(jobs.length){
+    status.textContent = 'Repeat · ' + jobs.length + ' job' + (jobs.length>1?'s':'');
+    status.style.color = 'var(--accent)';
+    const last = jobs.map(j=>j.date).sort().pop();
+    const total = jobs.reduce((s,j)=>s+j.revenue,0);
+    hint.innerHTML = 'Last serviced ' + prettyDate(last) + ' · $' + total + ' lifetime. Repeat discount applied.';
+    hint.style.display='block';
+    if(!document.getElementById('repeatCust').checked){
+      setRepeat(true);
+      repeatAutoApplied = true;
+    }
+  } else {
+    status.textContent='Saved'; status.style.color='var(--text-dim)';
+    hint.style.display='none';
+    clearAutoRepeat();
+  }
+}
+['change','blur'].forEach(ev =>
+  document.getElementById('custName').addEventListener(ev, applyCustomerProfile));
+
+/* ============ JOB LOG ============ */
+const LOG_KEY = 'lpc_job_log_v1';
+const LAST_BACKUP_KEY = 'lpc_last_backup';
+function loadLog(){ return loadJSON(LOG_KEY, []); }
+function saveLog(e){ return saveJSON(LOG_KEY, e); }
+
+function buildEntry(){
+  return {
+    id: currentJobId(),
+    date: document.getElementById('quoteDate').value || todayISO(),
+    customer: document.getElementById('custName').value || 'Customer',
+    custPhone: document.getElementById('custPhone').value || '',
+    address: document.getElementById('custAddr').value || '',
+    worker: document.getElementById('workerName').value || '',
+    sqft: state.sqft, sizeLabel: state.sizeLabel,
+    revenue: state.price,
+    costs: Math.round(state.hardCosts*100)/100,
+    hours: Math.round(state.totalHours*100)/100,
+    overgrown: state.overgrown, petWaste: state.petWaste, repeatCust: state.repeatCust,
+    truckFuel: Math.round(state.truckFuel*100)/100,
+    mowerFuel: Math.round(state.mowerFuel*100)/100,
+    trimFuel: Math.round(state.trimFuel*100)/100,
+    trimLine: Math.round(state.trimLine*100)/100,
+    wear: Math.round(state.wear*100)/100,
+    disposal: Math.round(state.disposal*100)/100,
+    savedAt: new Date().toISOString()
+  };
+}
+
+document.getElementById('saveLogBtn').addEventListener('click', () => {
+  const entries = loadLog();
+  const entry = buildEntry();
+  entries.push(entry);
+  if(saveLog(entries)){
+    rememberCustomer(); rememberBiz();
+    toast('Logged ' + entry.id + ' as completed');
+    finishJobNumber(entry.id);
+    checkBackupAge(); renderLog(); renderHome();
+  } else toast("Couldn't save — storage blocked");
+});
+
+/* ============ QUOTE NUMBERS ============
+   The box always shows the number the next new job will get, and it is saved
+   so it survives closing the app. Generating a quote takes that number and moves
+   the box on; scheduling or logging the same job keeps the quoted number. */
+const NEXT_ID_KEY = 'lpc_next_quote_id';
+let issuedQuote = null;   // {id, customer} of the quote just generated for the job in progress
+function idParts(v){
+  const m = String(v||'').trim().match(/^([A-Za-z]*)(\d+)$/);
+  return m ? {p:m[1], n:parseInt(m[2],10), w:m[2].length} : null;
+}
+function nextAfter(id){
+  const x = idParts(id);
+  return x ? x.p + String(x.n+1).padStart(x.w,'0') : id;
+}
+function setQuoteField(v){
+  document.getElementById('quoteId').value = v;
+  saveJSON(NEXT_ID_KEY, v);
+}
+function custKey(){ return document.getElementById('custName').value.trim().toLowerCase(); }
+function currentJobId(){
+  if(issuedQuote && issuedQuote.customer === custKey()) return issuedQuote.id;
+  return document.getElementById('quoteId').value.trim() || 'LPC001';
+}
+function issueQuoteNumber(){
+  const id = currentJobId();
+  if(!(issuedQuote && issuedQuote.id === id)){
+    issuedQuote = {id: id, customer: custKey()};
+    setQuoteField(nextAfter(id));
+  }
+  updateQuoteIdNote();
+  return id;
+}
+function finishJobNumber(id){
+  if(issuedQuote && issuedQuote.id === id) issuedQuote = null;   // the box already moved on
+  else setQuoteField(nextAfter(id));
+  updateQuoteIdNote();
+}
+function updateQuoteIdNote(){
+  const note = document.getElementById('quoteIdNote');
+  if(issuedQuote && issuedQuote.customer === custKey()){
+    note.textContent = 'Quoted as ' + issuedQuote.id + '. Schedule or log this job and it keeps ' +
+      issuedQuote.id + '. The box shows the next job\'s number.';
+    note.style.display = 'block';
+  } else note.style.display = 'none';
+}
+function initQuoteId(extra){
+  // never go below the highest number already used in the job log or schedule
+  const cands = [loadJSON(NEXT_ID_KEY, null), extra, document.getElementById('quoteId').value]
+    .concat(loadLog().concat(loadSched()).map(e => nextAfter(e.id)));
+  let best = null;
+  cands.forEach(c => { const x = idParts(c); if(x && (!best || x.n > best.n)) best = x; });
+  if(best) setQuoteField(best.p + String(best.n).padStart(best.w,'0'));
+}
+document.getElementById('bumpId').addEventListener('click', () => {
+  issuedQuote = null;
+  setQuoteField(nextAfter(document.getElementById('quoteId').value));
+  updateQuoteIdNote();
+});
+document.getElementById('quoteId').addEventListener('change', () => {
+  issuedQuote = null;
+  saveJSON(NEXT_ID_KEY, document.getElementById('quoteId').value.trim());
+  updateQuoteIdNote();
+});
+document.getElementById('custName').addEventListener('change', updateQuoteIdNote);
+
+/* ============ POINT OF CONTACT ============ */
+function quotePoc(){
+  const g = id => document.getElementById(id);
+  return { name: g('pocName').value.trim() || g('workerName').value.trim(),
+           phone: g('pocPhone').value.trim() || g('bizPhone').value.trim() };
+}
+function refreshPocPlaceholders(){
+  const g = id => document.getElementById(id);
+  g('pocName').placeholder = g('workerName').value.trim() || 'Name';
+  g('pocPhone').placeholder = g('bizPhone').value.trim() || 'Phone';
+}
+['workerName','bizPhone'].forEach(id => document.getElementById(id).addEventListener('input', refreshPocPlaceholders));
+
+function filterEntries(entries){
+  const period = document.getElementById('logPeriod').value;
+  const now = new Date();
+  return entries.filter(e => {
+    const d = new Date(e.date + 'T00:00:00');
+    if(period === 'ytd') return d.getFullYear() === now.getFullYear();
+    if(period === '30') return (now - d)/86400000 <= 30;
+    if(period === 'q') return d.getFullYear()===now.getFullYear() &&
+                              Math.floor(d.getMonth()/3)===Math.floor(now.getMonth()/3);
+    return true;
+  });
+}
+
+function renderLog(){
+  const entries = filterEntries(loadLog()).sort((a,b) => new Date(b.date)-new Date(a.date));
+  const rev = entries.reduce((s,e)=>s+e.revenue,0);
+  const cost = entries.reduce((s,e)=>s+e.costs,0);
+  const hrs = entries.reduce((s,e)=>s+e.hours,0);
+  const profit = rev - cost;
+  const taxRate = parseFloat(document.getElementById('taxrate').value);
+
+  const g = id => document.getElementById(id);
+  g('val-taxrate').textContent = taxRate + '%';
+  g('s-revenue').textContent = '$' + Math.round(rev).toLocaleString();
+  g('s-costs').textContent = '$' + Math.round(cost).toLocaleString();
+  g('s-profit').textContent = '$' + Math.round(profit).toLocaleString();
+  g('s-jobs').textContent = entries.length;
+  g('s-hours').textContent = hrs.toFixed(1);
+  g('s-hourly').textContent = hrs>0 ? '$'+(rev/hrs).toFixed(0) : '$0';
+  g('s-taxset').textContent = '$' + Math.round(Math.max(0,profit)*taxRate/100).toLocaleString();
+
+  const list = g('logList');
+  if(!entries.length){
+    list.innerHTML = '<div class="empty">No jobs logged for this period.<br>Price a job, then tap <strong>Log as completed</strong>.</div>';
+    return;
+  }
+  list.innerHTML = entries.map(e => {
+    const flags = [];
+    if(e.overgrown) flags.push('overgrown');
+    if(e.petWaste) flags.push('pet waste');
+    if(e.repeatCust) flags.push('repeat');
+    return '<div class="log-entry">' +
+      '<div class="le-top"><span class="le-name">'+escapeHtml(e.customer)+'</span>' +
+      '<span class="le-amt">$'+e.revenue+'</span></div>' +
+      '<div class="le-meta">'+e.id+' · '+prettyDate(e.date)+' · '+
+        (e.sizeLabel || e.sqft.toLocaleString()+' sq ft')+' · '+e.hours.toFixed(1)+' hrs<br>'+
+        'Costs $'+e.costs.toFixed(2)+' · Net $'+(e.revenue-e.costs).toFixed(2)+
+        (flags.length ? ' · '+flags.join(', ') : '')+
+        (e.worker ? '<br>Worker: '+escapeHtml(e.worker) : '')+
+      '</div>'+
+      '<button type="button" class="le-del" data-savedat="'+e.savedAt+'">Delete</button>'+
+    '</div>';
+  }).join('');
+  list.querySelectorAll('.le-del').forEach(b => {
+    b.addEventListener('click', () => {
+      saveLog(loadLog().filter(x => x.savedAt !== b.dataset.savedat));
+      renderLog();
+    });
+  });
+}
+document.getElementById('taxrate').addEventListener('input', renderLog);
+
+/* ============ SCHEDULING ============ */
+const SCHED_KEY = 'lpc_schedule_v1';
+function loadSched(){ return loadJSON(SCHED_KEY, []); }
+function saveSched(i){ return saveJSON(SCHED_KEY, i); }
+let viewDate = todayISO();
+
+function minutesFromTime(t){ const [h,m]=(t||'09:00').split(':').map(Number); return h*60+m; }
+function timeFromMinutes(m){
+  m = ((m%1440)+1440)%1440;
+  const h=Math.floor(m/60), mm=m%60;
+  const ampm = h>=12?'PM':'AM', h12 = h%12===0?12:h%12;
+  return h12+':'+String(mm).padStart(2,'0')+' '+ampm;
+}
+function fmtDur(mins){
+  const h=Math.floor(mins/60), m=Math.round(mins%60);
+  if(h===0) return m+'m';
+  return h+'h'+(m?' '+m+'m':'');
+}
+function jobBlock(i){
+  const start = minutesFromTime(i.time);
+  return {travelStart:start-(i.driveMin||0), start:start, end:start+(i.onSiteMin||60), driveMin:i.driveMin||0};
+}
+function findConflicts(items){
+  const s = items.slice().sort((a,b)=>minutesFromTime(a.time)-minutesFromTime(b.time));
+  const out=[];
+  for(let i=0;i<s.length-1;i++){
+    const a=jobBlock(s[i]), b=jobBlock(s[i+1]);
+    const gap = b.travelStart - a.end;
+    if(gap<0) out.push({a:s[i], b:s[i+1], short:Math.abs(gap), type: b.start<a.end?'overlap':'travel'});
+  }
+  return out;
+}
+
+function updateSchedPreview(){
+  const blockEl = document.getElementById('schedBlock');
+  const warnEl = document.getElementById('schedConflict');
+  if(!state.totalHours) return;
+  const driveMin = parseFloat(document.getElementById('drive').value)||0;
+  const onSiteMin = (state.totalHours*60) - (driveMin*2);
+  blockEl.textContent = fmtDur(onSiteMin) + ' on site';
+
+  const date = document.getElementById('schedDate').value;
+  const time = document.getElementById('schedTime').value;
+  if(!date || !time){ warnEl.textContent=''; return; }
+
+  const cand = {time:time, onSiteMin:onSiteMin, driveMin:driveMin, customer:'This job'};
+  const day = loadSched().filter(s => s.date === date);
+  const mine = findConflicts(day.concat([cand])).filter(c => c.a===cand || c.b===cand);
+  const b = jobBlock(cand);
+  if(!mine.length){
+    warnEl.className='note';
+    warnEl.textContent = (day.length?'Fits the day. ':'No other jobs that day. ') +
+      'Leave ' + timeFromMinutes(b.travelStart) + ', finish ' + timeFromMinutes(b.end) + '.';
+  } else {
+    const c = mine[0], other = c.a===cand ? c.b : c.a;
+    warnEl.className='note warn-tag';
+    warnEl.textContent = c.type==='overlap'
+      ? 'Conflict: overlaps ' + other.customer + ' by ' + fmtDur(c.short) + '.'
+      : 'Tight: ' + fmtDur(c.short) + ' short on travel time to/from ' + other.customer + '.';
+  }
+}
+['schedDate','schedTime'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateSchedPreview);
+  document.getElementById(id).addEventListener('change', updateSchedPreview);
+});
+
+document.getElementById('scheduleBtn').addEventListener('click', () => {
+  const date = document.getElementById('schedDate').value;
+  if(!date){ toast('Pick a date first'); gotoStep(2); return; }
+  const driveMin = parseFloat(document.getElementById('drive').value)||0;
+  const item = Object.assign(buildEntry(), {
+    date: date,
+    time: document.getElementById('schedTime').value || '09:00',
+    onSiteMin: Math.round((state.totalHours*60)-(driveMin*2)),
+    driveMin: driveMin,
+    status: 'scheduled'
+  });
+  const items = loadSched();
+  items.push(item);
+  if(saveSched(items)){
+    rememberCustomer(); rememberBiz();
+    toast('Scheduled for ' + prettyDate(date) + ' at ' + timeFromMinutes(minutesFromTime(item.time)));
+    finishJobNumber(item.id);
+    viewDate = date;
+    updateSchedPreview(); renderSchedule(); renderHome();
+  } else toast("Couldn't save the schedule");
+});
+
+function shiftDay(n){
+  const d = new Date(viewDate+'T00:00:00');
+  d.setDate(d.getDate()+n);
+  viewDate = d.toISOString().slice(0,10);
+  renderSchedule(); renderHome();
+}
+document.getElementById('dayPrev').addEventListener('click', ()=>shiftDay(-1));
+document.getElementById('dayNext').addEventListener('click', ()=>shiftDay(1));
+document.getElementById('dayToday').addEventListener('click', ()=>{ viewDate=todayISO(); renderSchedule(); renderHome(); });
+document.getElementById('hPrev').addEventListener('click', ()=>shiftDay(-1));
+document.getElementById('hNext').addEventListener('click', ()=>shiftDay(1));
+
+function dayItems(date){
+  return loadSched().filter(s => s.date === date)
+    .sort((a,b)=>minutesFromTime(a.time)-minutesFromTime(b.time));
+}
+
+function entryHTML(i, clash, withActions){
+  const b = jobBlock(i);
+  const flags=[];
+  if(i.overgrown) flags.push('overgrown');
+  if(i.petWaste) flags.push('pet waste');
+  if(i.repeatCust) flags.push('repeat');
+  const t = timeFromMinutes(b.start).split(' ');
+  return '<div class="sched-entry'+(clash?' clash':'')+'">'+
+    '<div class="se-stub"><span class="se-time">'+t[0]+'<span class="ampm">'+t[1]+'</span></span>'+
+      (clash?'<span class="se-flag">Conflict</span>':'')+'</div>'+
+    '<div class="se-body">'+
+    '<div class="se-top"><span class="se-name">'+escapeHtml(i.customer)+'</span>'+
+    '<span class="se-amt">$'+i.revenue+'</span></div>'+
+    '<div class="se-meta">'+
+      (i.address?escapeHtml(i.address)+'<br>':'')+
+      i.id+' · '+(i.sizeLabel||i.sqft.toLocaleString()+' sq ft')+' · on site '+fmtDur(i.onSiteMin)+
+      ' · done by '+timeFromMinutes(b.end)+
+      (i.driveMin?'<br>Leave by '+timeFromMinutes(b.travelStart)+' ('+i.driveMin+' min drive)':'')+
+      (flags.length?'<br>'+flags.join(', '):'')+
+      (i.worker?'<br>Worker: '+escapeHtml(i.worker):'')+
+    '</div>'+
+    (withActions ? '<div class="se-actions">'+
+      '<button type="button" class="btn-done" data-done="'+i.savedAt+'">Complete</button>'+
+      '<button type="button" data-resched="'+i.savedAt+'">Reschedule</button>'+
+      '<button type="button" data-cancel="'+i.savedAt+'">Cancel</button>'+
+    '</div>' : '')+
+  '</div></div>';
+}
+
+function wireEntryActions(container){
+  container.querySelectorAll('[data-done]').forEach(b =>
+    b.addEventListener('click', ()=>completeJob(b.dataset.done)));
+  container.querySelectorAll('[data-cancel]').forEach(b =>
+    b.addEventListener('click', ()=>{
+      saveSched(loadSched().filter(x=>x.savedAt!==b.dataset.cancel));
+      renderSchedule(); renderHome(); toast('Booking cancelled');
+    }));
+  container.querySelectorAll('[data-resched]').forEach(b =>
+    b.addEventListener('click', ()=>{
+      const items = loadSched();
+      const it = items.find(x=>x.savedAt===b.dataset.resched);
+      if(!it) return;
+      const t = prompt('New arrival time (24-hour, e.g. 14:30):', it.time);
+      if(t && /^\d{1,2}:\d{2}$/.test(t)){ it.time=t; saveSched(items); renderSchedule(); renderHome(); }
+    }));
+}
+
+function renderDayInto(container, date, withActions){
+  const items = dayItems(date);
+  if(!items.length){
+    container.innerHTML = '<div class="empty">Nothing booked for this day.<br>Tap <strong>+</strong> or New Quote to add a job.</div>';
+    return [];
+  }
+  const clashes = findConflicts(items);
+  const cs = new Set();
+  clashes.forEach(c=>{ cs.add(c.a.savedAt); cs.add(c.b.savedAt); });
+  let html='';
+  items.forEach((i,idx)=>{
+    html += entryHTML(i, cs.has(i.savedAt), withActions);
+    const nx = items[idx+1];
+    if(nx){
+      const gap = jobBlock(nx).travelStart - jobBlock(i).end;
+      html += gap>=0
+        ? '<div class="travel-gap">↓ '+(gap===0?'back to back':fmtDur(gap)+' until next departure')+'</div>'
+        : '<div class="travel-gap short"><span>↓ '+fmtDur(Math.abs(gap))+' short</span></div>';
+    }
+  });
+  container.innerHTML = html;
+  if(withActions) wireEntryActions(container);
+  return clashes;
+}
+
+function renderSchedule(){
+  const d = new Date(viewDate+'T00:00:00');
+  document.getElementById('dayName').textContent =
+    viewDate===todayISO() ? 'Today' : d.toLocaleDateString('en-US',{weekday:'long'});
+  document.getElementById('dayDate').textContent =
+    d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+  const items = dayItems(viewDate);
+  const totalMin = items.reduce((s,i)=>s+(i.onSiteMin||0)+(i.driveMin||0),0);
+  document.getElementById('d-jobs').textContent = items.length;
+  document.getElementById('d-hours').textContent = totalMin?fmtDur(totalMin):'0h';
+  document.getElementById('d-rev').textContent = '$'+Math.round(items.reduce((s,i)=>s+i.revenue,0)).toLocaleString();
+
+  const dayList = document.getElementById('dayList');
+  const weekView = document.getElementById('weekView');
+
+  if(schedView === 'day'){
+    dayList.style.display='block'; weekView.style.display='none';
+    const clashes = renderDayInto(dayList, viewDate, true);
+    const banner = document.getElementById('conflictBanner');
+    if(clashes.length){
+      banner.style.display='block';
+      banner.innerHTML = '<strong>'+clashes.length+' scheduling conflict'+(clashes.length>1?'s':'')+'</strong><br>'+
+        clashes.map(c=>escapeHtml(c.a.customer)+' → '+escapeHtml(c.b.customer)+': '+
+          (c.type==='overlap'?'overlap':'not enough travel time')+' by '+fmtDur(c.short)).join('<br>');
+    } else banner.style.display='none';
+  } else {
+    dayList.style.display='none'; weekView.style.display='block';
+    document.getElementById('conflictBanner').style.display='none';
+    let html='';
+    const base = new Date(viewDate+'T00:00:00');
+    for(let k=0;k<7;k++){
+      const dd = new Date(base); dd.setDate(dd.getDate()+k);
+      const iso = dd.toISOString().slice(0,10);
+      const its = dayItems(iso);
+      const cl = findConflicts(its);
+      html += '<div class="panel"><h2>'+
+        dd.toLocaleDateString('en-US',{weekday:'long', month:'short', day:'numeric'})+
+        ' · '+its.length+' job'+(its.length===1?'':'s')+
+        (cl.length?' <span class="warn-tag sm">conflict</span>':'')+'</h2>';
+      if(!its.length) html += '<div class="note" style="margin:0;">Open.</div>';
+      else {
+        const cs=new Set(); cl.forEach(c=>{cs.add(c.a.savedAt);cs.add(c.b.savedAt);});
+        html += its.map(i=>entryHTML(i, cs.has(i.savedAt), false)).join('');
+      }
+      html += '</div>';
+    }
+    weekView.innerHTML = html;
+  }
+  renderWeekStrip('weekStrip');
+  updateBell();
+}
+
+function completeJob(savedAt){
+  const items = loadSched();
+  const it = items.find(x=>x.savedAt===savedAt);
+  if(!it) return;
+  const log = loadLog();
+  const copy = Object.assign({}, it);
+  delete copy.status; delete copy.time; delete copy.onSiteMin; delete copy.driveMin;
+  copy.savedAt = new Date().toISOString();
+  log.push(copy);
+  saveLog(log);
+  saveSched(items.filter(x=>x.savedAt!==savedAt));
+  renderSchedule(); renderLog(); renderHome(); checkBackupAge();
+  toast('Completed — moved to Job Log');
+}
+
+function renderWeekStrip(id){
+  const strip = document.getElementById(id);
+  const base = new Date(viewDate+'T00:00:00');
+  let html='';
+  for(let i=0;i<7;i++){
+    const d=new Date(base); d.setDate(d.getDate()+i);
+    const iso=d.toISOString().slice(0,10);
+    const its=dayItems(iso);
+    const clash=findConflicts(its).length>0;
+    html += '<div class="week-day'+(iso===viewDate?' active':'')+(clash?' has-clash':'')+'" data-date="'+iso+'">'+
+      '<div class="wd-name">'+d.toLocaleDateString('en-US',{weekday:'short'}).slice(0,2)+'</div>'+
+      '<div class="wd-num">'+d.getDate()+'</div>'+
+      '<div class="wd-dot">'+(its.length?(clash?'!':'•'.repeat(Math.min(its.length,3))):'')+'</div>'+
+    '</div>';
+  }
+  strip.innerHTML = html;
+  strip.querySelectorAll('.week-day').forEach(el =>
+    el.addEventListener('click', ()=>{ viewDate=el.dataset.date; renderSchedule(); renderHome(); }));
+}
+
+function updateBell(){
+  const t = dayItems(todayISO());
+  document.getElementById('bellDot').classList.toggle('on', findConflicts(t).length>0);
+}
+
+/* ============ HOME ============ */
+function renderGreeting(){
+  const s = loadSettings();
+  const nm = (s.worker || s.bizName || '').trim();
+  document.getElementById('greetName').textContent = nm ? nm : 'there';
+  const h = new Date().getHours();
+  document.querySelector('.greet .hi').textContent =
+    h < 12 ? 'Good morning,' : (h < 18 ? 'Good afternoon,' : 'Good evening,');
+}
+function renderHome(){
+  renderGreeting();
+  const d = new Date(viewDate+'T00:00:00');
+  document.getElementById('hDayName').textContent =
+    viewDate===todayISO() ? 'Today' : d.toLocaleDateString('en-US',{weekday:'long'});
+  document.getElementById('hDayDate').textContent =
+    d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const items = dayItems(viewDate);
+  const totalMin = items.reduce((s,i)=>s+(i.onSiteMin||0)+(i.driveMin||0),0);
+  document.getElementById('h-jobs').textContent = items.length;
+  document.getElementById('h-hours').textContent = totalMin?fmtDur(totalMin):'0h';
+  document.getElementById('h-rev').textContent = '$'+Math.round(items.reduce((s,i)=>s+i.revenue,0)).toLocaleString();
+  renderDayInto(document.getElementById('homeDay'), viewDate, true);
+  renderWeekStrip('hWeek');
+  updateBell();
+}
+
+/* ============ QUOTE ============ */
+document.getElementById('generateBtn').addEventListener('click', () => {
+  const g = id => document.getElementById(id);
+  const biz = g('bizName').value || 'Your Lawn Care Business';
+  const phone = g('bizPhone').value;
+  const id = issueQuoteNumber();
+  const dateIso = g('quoteDate').value || todayISO();
+  const poc = quotePoc();
+
+  g('q-bizname').textContent = biz;
+  g('q-id').textContent = id;
+  g('q-date').textContent = prettyDate(dateIso);
+  g('q-valid').textContent = prettyDate(plusDaysISO(14));
+  g('q-custname').textContent = g('custName').value || 'Customer';
+  g('q-custaddr').textContent = g('custAddr').value || '';
+  g('q-custphone').textContent = g('custPhone').value || '';
+  g('q-service1').textContent = 'Mowing & weed eating — ' + state.sizeLabel +
+    ' (' + state.mowHours.toFixed(1) + ' labor hrs)';
+  g('q-service1-price').textContent = '$' + state.mowPrice;
+  g('q-service2').textContent = 'Rubbish / debris removal — ' + state.rubbishLabel +
+    ' (' + state.rubbishHours.toFixed(1) + ' labor hrs)';
+  g('q-service2-price').textContent = '$' + state.rubbishPrice;
+
+  g('q-service3-row').style.display = state.overgrown ? 'flex' : 'none';
+  if(state.overgrown) g('q-service3-price').textContent = '$' + state.surchargeAmt.toFixed(0);
+  g('q-service4-row').style.display = state.petWaste ? 'flex' : 'none';
+  if(state.petWaste) g('q-service4-price').textContent = '$' + state.petFee.toFixed(0);
+  g('q-service5-row').style.display = (state.repeatCust && state.repeatDiscAmt>0) ? 'flex' : 'none';
+  if(state.repeatCust) g('q-service5-price').textContent = '−$' + state.repeatDiscAmt;
+
+  g('q-total').textContent = '$' + state.price;
+  g('q-contact').textContent = phone ? ('Questions? Call or text ' + phone + '.') : 'Questions? Reach out anytime.';
+  g('q-pocname').textContent = poc.name;
+  g('q-pocphone').textContent = poc.phone;
+  g('q-poc').style.display = (poc.name || poc.phone) ? 'block' : 'none';
+  g('q-contact').style.display = (poc.name || poc.phone) ? 'none' : 'block';
+
+  rememberCustomer(); rememberBiz();
+  document.getElementById('copyFallback').style.display='none';
+  document.getElementById('pdfResult').style.display='none';
+  document.getElementById('printNote').textContent='';
+  document.body.classList.add('quote-open');
+  window.scrollTo(0,0);
+});
+document.getElementById('closeBtn').addEventListener('click', ()=>document.body.classList.remove('quote-open'));
+
+function buildQuoteText(){
+  const g = id => document.getElementById(id);
+  const L=[];
+  L.push(g('bizName').value || 'Your Lawn Care Business');
+  if(g('bizPhone').value) L.push(g('bizPhone').value);
+  L.push('');
+  L.push('QUOTE ' + currentJobId() + ' — ' + prettyDate(g('quoteDate').value||todayISO()));
+  L.push('Valid until ' + prettyDate(plusDaysISO(14)));
+  L.push('');
+  L.push('Billed to: ' + (g('custName').value||'Customer'));
+  if(g('custAddr').value) L.push(g('custAddr').value);
+  if(g('custPhone').value) L.push(g('custPhone').value);
+  const poc = quotePoc();
+  if(poc.name || poc.phone){
+    L.push('');
+    L.push('Point of contact: ' + [poc.name, poc.phone].filter(Boolean).join(', '));
+  }
+  L.push('');
+  L.push('Services:');
+  L.push('- Mowing & weed eating — ' + state.sizeLabel + ' (' + state.mowHours.toFixed(1) + ' labor hrs) — $' + state.mowPrice);
+  L.push('- Rubbish/debris removal — ' + state.rubbishLabel + ' (' + state.rubbishHours.toFixed(1) + ' labor hrs) — $' + state.rubbishPrice);
+  if(state.overgrown) L.push('- Overgrowth surcharge — $' + state.surchargeAmt.toFixed(0));
+  if(state.petWaste) L.push('- Pet waste cleanup & handling — $' + state.petFee.toFixed(0));
+  if(state.repeatCust && state.repeatDiscAmt>0) L.push('- Repeat customer discount — -$' + state.repeatDiscAmt);
+  L.push('');
+  L.push('TOTAL DUE: $' + state.price);
+  L.push('');
+  L.push('Quote valid for 14 days from date issued.');
+  return L.join('\n');
+}
+
+document.getElementById('copyBtn').addEventListener('click', () => {
+  const text = buildQuoteText();
+  const fb = document.getElementById('copyFallback');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>{
+      fb.textContent='Copied ✓\n\n'+text; fb.style.display='block';
+    }).catch(()=>{ fb.textContent=text; fb.style.display='block'; });
+  } else { fb.textContent=text; fb.style.display='block'; }
+});
+
+function generateQuotePdf(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'letter'});
+  const pageW=612, mx=48;
+  let y=60;
+  const g = id => document.getElementById(id);
+  const biz = g('bizName').value || 'Your Lawn Care Business';
+  const id = currentJobId();
+  const dateIso = g('quoteDate').value || todayISO();
+  const poc = quotePoc();
+  const hasPoc = !!(poc.name || poc.phone);
+  const px = mx + 280;
+
+  doc.setFillColor(235,176,18);
+  doc.rect(0,0,pageW,90,'F');
+  doc.setTextColor(27,35,28);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(10); doc.text('SERVICE QUOTE', mx, 34);
+  doc.setFontSize(22); doc.text(biz, mx, 62);
+
+  y=122;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(85,101,79);
+  doc.text('QUOTE #', mx, y); doc.text('DATE', mx+170, y); doc.text('VALID UNTIL', mx+330, y);
+  y+=14;
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(27,35,28);
+  doc.text(id, mx, y); doc.text(prettyDate(dateIso), mx+170, y); doc.text(prettyDate(plusDaysISO(14)), mx+330, y);
+
+  y+=26; doc.setDrawColor(185,200,174); doc.line(mx,y,pageW-mx,y); y+=22;
+  doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(85,101,79);
+  doc.text('BILLED TO', mx, y);
+  if(hasPoc) doc.text('POINT OF CONTACT', px, y);
+  y+=15;
+  const partyTop = y;
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(27,35,28);
+  doc.text(g('custName').value||'Customer', mx, y);
+  if(g('custAddr').value){ y+=14; doc.text(g('custAddr').value, mx, y); }
+  if(g('custPhone').value){ y+=14; doc.text(g('custPhone').value, mx, y); }
+  if(hasPoc){
+    let py = partyTop;
+    if(poc.name){ doc.text(poc.name, px, py); py+=14; }
+    if(poc.phone){ doc.text(poc.phone, px, py); py+=14; }
+    y = Math.max(y, py-14);
+  }
+
+  y+=30;
+  doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(85,101,79);
+  doc.text('SERVICES', mx, y); y+=16;
+
+  function item(label, price){
+    doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(27,35,28);
+    const lines = doc.splitTextToSize(label, 340);
+    lines.forEach((ln,i)=>doc.text(ln, mx, y+i*14));
+    doc.setFont('helvetica','bold');
+    doc.text('$'+price, pageW-mx, y, {align:'right'});
+    y += lines.length*14 + 6;
+    doc.setDrawColor(185,200,174); doc.line(mx,y,pageW-mx,y); y += 16;
+  }
+  item('Mowing & weed eating — '+state.sizeLabel+' ('+state.mowHours.toFixed(1)+' labor hrs)', state.mowPrice);
+  item('Rubbish / debris removal — '+state.rubbishLabel+' ('+state.rubbishHours.toFixed(1)+' labor hrs)', state.rubbishPrice);
+  if(state.overgrown) item('Overgrowth surcharge', state.surchargeAmt.toFixed(0));
+  if(state.petWaste) item('Pet waste cleanup & handling', state.petFee.toFixed(0));
+  if(state.repeatCust && state.repeatDiscAmt>0) item('Repeat customer discount', '-'+state.repeatDiscAmt);
+
+  y+=8; doc.setDrawColor(34,67,47); doc.setLineWidth(1.2);
+  doc.line(mx,y,pageW-mx,y); doc.setLineWidth(1); y+=26;
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(27,35,28);
+  doc.text('TOTAL DUE', mx, y);
+  doc.setFontSize(20); doc.setTextColor(34,67,47);
+  doc.text('$'+state.price, pageW-mx, y, {align:'right'});
+
+  y+=36;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(85,101,79);
+  if(!hasPoc){ doc.text('Questions? Reach out anytime.', mx, y); y+=14; }
+  doc.text('Quote valid for 14 days from date issued. Price reflects a single visit unless otherwise agreed.',
+           mx, y, {maxWidth:pageW-2*mx});
+  return doc;
+}
+
+document.getElementById('exportPdfBtn').addEventListener('click', () => {
+  const note = document.getElementById('printNote');
+  const result = document.getElementById('pdfResult');
+  if(!window.jspdf || !window.jspdf.jsPDF){
+    note.textContent = "PDF engine didn't load — check your connection, or use Copy text.";
+    return;
+  }
+  let doc;
+  try{ doc = generateQuotePdf(); }
+  catch(e){ note.textContent = "Couldn't build the PDF. Use Copy text instead."; return; }
+  const filename = currentJobId() + '.pdf';
+  try{ doc.save(filename); }catch(e){}
+  try{
+    const url = URL.createObjectURL(doc.output('blob'));
+    const link = document.getElementById('pdfLink');
+    link.href = url; link.setAttribute('download', filename);
+    document.getElementById('pdfFrame').src = url;
+    result.style.display='block';
+    note.textContent = 'PDF ready. If it did not download, use the button below.';
+  }catch(e){
+    note.textContent = 'Could not deliver the PDF in this view.';
+  }
+});
+
+/* ============ EXPORTS ============ */
+function downloadBlob(content, filename, type){
+  const blob = new Blob([content],{type:type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+}
+function xmlEsc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+}
+function buildWorkbook(entries){
+  const cols = ['Date','Quote ID','Customer','Phone','Address','Worker','Yard Size','Hours',
+    'Gross Revenue','Truck Fuel','Mower Fuel','Trimmer Fuel','Trimmer Line','Equipment Wear',
+    'Disposal','Total Costs','Net Profit','Real $/Hour','Tax Quarter','Overgrown','Pet Waste','Repeat'];
+  const cell=(v,t)=> t==='Number'
+    ? '<Cell><Data ss:Type="Number">'+v+'</Data></Cell>'
+    : '<Cell><Data ss:Type="String">'+xmlEsc(v==null?'':v)+'</Data></Cell>';
+  let rows = '<Row>'+cols.map(c=>'<Cell ss:StyleID="hdr"><Data ss:Type="String">'+xmlEsc(c)+'</Data></Cell>').join('')+'</Row>';
+  let tR=0,tC=0,tH=0;
+  entries.forEach(e=>{
+    const costs=e.costs||0, net=e.revenue-costs, hourly=e.hours>0?e.revenue/e.hours:0;
+    const d=new Date(e.date+'T00:00:00');
+    const q=e.date? d.getFullYear()+' Q'+(Math.floor(d.getMonth()/3)+1) : '';
+    tR+=e.revenue; tC+=costs; tH+=e.hours;
+    rows += '<Row>'+cell(e.date)+cell(e.id)+cell(e.customer)+cell(e.custPhone||'')+
+      cell(e.address||'')+cell(e.worker||'')+cell(e.sizeLabel||e.sqft+' sq ft')+
+      cell(e.hours.toFixed(2),'Number')+cell(e.revenue.toFixed(2),'Number')+
+      cell((e.truckFuel||0).toFixed(2),'Number')+cell((e.mowerFuel||0).toFixed(2),'Number')+
+      cell((e.trimFuel||0).toFixed(2),'Number')+cell((e.trimLine||0).toFixed(2),'Number')+
+      cell((e.wear||0).toFixed(2),'Number')+cell((e.disposal||0).toFixed(2),'Number')+
+      cell(costs.toFixed(2),'Number')+cell(net.toFixed(2),'Number')+cell(hourly.toFixed(2),'Number')+
+      cell(q)+cell(e.overgrown?'Yes':'No')+cell(e.petWaste?'Yes':'No')+cell(e.repeatCust?'Yes':'No')+'</Row>';
+  });
+  const blank='<Cell ss:StyleID="tot"><Data ss:Type="String"></Data></Cell>';
+  rows += '<Row><Cell ss:StyleID="tot"><Data ss:Type="String">TOTALS</Data></Cell>'+
+    Array(6).fill(blank).join('')+
+    '<Cell ss:StyleID="tot"><Data ss:Type="Number">'+tH.toFixed(2)+'</Data></Cell>'+
+    '<Cell ss:StyleID="tot"><Data ss:Type="Number">'+tR.toFixed(2)+'</Data></Cell>'+
+    Array(6).fill(blank).join('')+
+    '<Cell ss:StyleID="tot"><Data ss:Type="Number">'+tC.toFixed(2)+'</Data></Cell>'+
+    '<Cell ss:StyleID="tot"><Data ss:Type="Number">'+(tR-tC).toFixed(2)+'</Data></Cell>'+
+    Array(4).fill(blank).join('')+'</Row>';
+  return '<?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n'+
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n'+
+    '<Styles>\n<Style ss:ID="hdr"><Font ss:Bold="1"/><Interior ss:Color="#EBB012" ss:Pattern="Solid"/></Style>\n'+
+    '<Style ss:ID="tot"><Font ss:Bold="1"/><Interior ss:Color="#F3EEDF" ss:Pattern="Solid"/></Style>\n</Styles>\n'+
+    '<Worksheet ss:Name="Jobs"><Table>'+rows+'</Table></Worksheet>\n</Workbook>';
+}
+document.getElementById('exportXlsxBtn').addEventListener('click', () => {
+  const e = filterEntries(loadLog()).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!e.length){ document.getElementById('logNote').textContent='Nothing to export for this period.'; return; }
+  downloadBlob(buildWorkbook(e), 'job-log-'+todayISO()+'.xls', 'application/vnd.ms-excel');
+  document.getElementById('logNote').textContent='Excel file exported with costs, profit, and totals.';
+});
+document.getElementById('exportCsvBtn').addEventListener('click', () => {
+  const e = filterEntries(loadLog()).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(!e.length){ document.getElementById('logNote').textContent='Nothing to export for this period.'; return; }
+  const header=['Date','Quote ID','Customer','Phone','Address','Worker','Yard Size','Hours',
+    'Gross Revenue','Deductible Costs','Net Profit','Overgrown','Pet Waste','Repeat'];
+  const rows=e.map(x=>[x.date,x.id,x.customer,x.custPhone||'',x.address||'',x.worker||'',
+    x.sizeLabel||x.sqft+' sq ft',x.hours.toFixed(2),x.revenue.toFixed(2),x.costs.toFixed(2),
+    (x.revenue-x.costs).toFixed(2),x.overgrown?'Yes':'No',x.petWaste?'Yes':'No',x.repeatCust?'Yes':'No']);
+  const csv=[header,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  downloadBlob(csv, 'job-log-'+todayISO()+'.csv', 'text/csv');
+  document.getElementById('logNote').textContent='CSV exported.';
+});
+document.getElementById('backupBtn').addEventListener('click', () => {
+  const payload = {
+    version: 1,
+    log: loadLog(),
+    schedule: loadSched(),
+    customers: loadCustomers(),
+    settings: loadSettings(),
+    nextQuoteId: document.getElementById('quoteId').value
+  };
+  downloadBlob(JSON.stringify(payload,null,2), 'route-ticket-backup-'+todayISO()+'.json','application/json');
+  localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  checkBackupAge();
+  toast('Backup saved — keep it somewhere safe');
+});
+document.getElementById('restoreBtn').addEventListener('click', ()=>document.getElementById('restoreFile').click());
+document.getElementById('restoreFile').addEventListener('change', ev => {
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const inc = JSON.parse(r.result);
+      const incLog = Array.isArray(inc) ? inc : (inc.log || []);
+      const existing = loadLog();
+      const seen = new Set(existing.map(e=>e.savedAt));
+      saveLog(existing.concat(incLog.filter(e=>!seen.has(e.savedAt))));
+      if(inc.schedule){
+        const es = loadSched(); const ss = new Set(es.map(e=>e.savedAt));
+        saveSched(es.concat(inc.schedule.filter(e=>!ss.has(e.savedAt))));
+      }
+      if(inc.customers) saveJSON(CUST_KEY, Object.assign(loadCustomers(), inc.customers));
+      if(inc.settings){ saveJSON(SET_KEY, Object.assign(loadSettings(), inc.settings)); applySettings(); }
+      refreshCustList(); renderLog(); renderSchedule(); renderHome();
+      initQuoteId(inc.nextQuoteId); updateQuoteIdNote();
+      toast('Backup restored');
+    }catch(e){ toast("Couldn't read that backup file"); }
+  };
+  r.readAsText(f);
+  ev.target.value='';
+});
+
+initQuoteId();
+refreshPocPlaceholders();
+
+/* ============ STORAGE ============ */
+async function initStorage(){
+  const el = document.getElementById('storageStatus');
+  let msg = 'Your data is stored on this device only. Nothing is uploaded anywhere.';
+  if(navigator.storage && navigator.storage.persist){
+    try{
+      let p = await navigator.storage.persisted();
+      if(!p) p = await navigator.storage.persist();
+      msg += p ? ' Protected storage is on.' : ' Install to your home screen for durable storage.';
+    }catch(e){}
+  }
+  el.textContent = msg;
+  checkBackupAge();
+}
+function checkBackupAge(){
+  const warn = document.getElementById('backupWarn');
+  if(!loadLog().length && !loadSched().length){ warn.style.display='none'; return; }
+  const last = localStorage.getItem(LAST_BACKUP_KEY);
+  const days = last ? (Date.now()-new Date(last))/86400000 : 999;
+  if(days > 14){
+    warn.textContent = last
+      ? 'Last backup was '+Math.floor(days)+' days ago. Back up to protect your records.'
+      : 'You have never backed up. Tap Backup and save the file somewhere safe.';
+    warn.style.display='block';
+  } else warn.style.display='none';
+}
+
+/* ============ INIT ============ */
+applySettings();
+syncSizeToSqft();
+document.getElementById('quoteDate').value = todayISO();
+document.getElementById('schedDate').value = todayISO();
+refreshBizLists();
+refreshCustList();
+recalc();
+renderHome();
+renderLog();
+renderSchedule();
+initStorage();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+  });
+}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# App-generated exports — these contain real customer data
+# (names, phone numbers, addresses) and job revenue. Never commit them.
+job-log-*.xls
+job-log-*.csv
+route-ticket-backup-*.json
+*.backup.json
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# Build and dependency artifacts
+node_modules/
+dist/
+build/
+*.log
+
+# Local notes kept out of the public repo
+PROJECT-STATE.md
+build-framework.md
+notes/
